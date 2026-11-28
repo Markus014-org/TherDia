@@ -106,6 +106,7 @@ struct ReportsView: View {
     @State private var aggressionType = "Alle"
     @State private var screenTimeFilter = "Alle"
     @State private var showPDFExport = false
+    @State private var showImpactAnalysis = false
     @State private var selectedOuting = "Alle"
     @State private var selectedMedication = "Alle"
     @State private var visibleFields = Set(DiaryField.allCases)
@@ -299,6 +300,16 @@ struct ReportsView: View {
                         }.font(.footnote)
                     }
 
+                    SectionCard("Neue Auswertung · Ereignisse und Wohlbefinden") {
+                        Text("Wähle Zeitraum und mehrere Ereignisse unabhängig von den bestehenden Filtern. "
+                             + "Vergleiche sie mit dem Tagesbefinden und exportiere den Graphen als PDF.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Button {
+                            showImpactAnalysis = true
+                        } label: {
+                            Label("Verlaufsvergleich öffnen", systemImage: "chart.xyaxis.line")
+                        }.buttonStyle(.borderedProminent)
+                    }
                     SectionCard("PDF-Bericht erstellen") {
                         Label("Berichtsteile, Diagramme und Zeitraum wählen; anschließend als PDF teilen.",
                               systemImage: "doc.richtext")
@@ -337,6 +348,16 @@ struct ReportsView: View {
             .background(TherDiaTheme.canvas)
             .navigationTitle("Berichte")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showImpactAnalysis) {
+                NavigationStack {
+                    ImpactAnalysisView(database: model.database)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Schließen") { showImpactAnalysis = false }
+                            }
+                        }
+                }
+            }
             .sheet(isPresented: $showPDFExport) {
                 PDFReportExportView(database: model.database)
             }

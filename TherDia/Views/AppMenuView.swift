@@ -4,6 +4,7 @@ struct AppMenuView: View {
     @Binding var selectedTab: MainTab
     @Binding var selectedDate: Date
     @ObservedObject var model: AppModel
+    @ObservedObject var testFlightVersion: TestFlightVersionChecker
     @State private var showDatePicker = false
 
     var body: some View {
@@ -31,7 +32,7 @@ struct AppMenuView: View {
                         }
                         Divider()
                         NavigationLink {
-                            InformationView()
+                            InformationView(testFlightVersion: testFlightVersion)
                         } label: {
                             Label("Information – Anleitung und Datenschutz", systemImage: "info.circle")
                         }

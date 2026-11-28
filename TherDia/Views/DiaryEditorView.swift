@@ -6,6 +6,7 @@ struct DiaryEditorView: View {
     @Binding var selectedTab: MainTab
     @ObservedObject var testFlightVersion: TestFlightVersionChecker
     @State private var showDateJump = false
+    @State private var showInformation = false
     @State private var savedMessage = false
     @State private var draft = DayDraft()
     @State private var lastLoaded = DayDraft()
@@ -18,15 +19,17 @@ struct DiaryEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     if testFlightVersion.updateAvailable {
-                        HStack(alignment: .top, spacing: 7) {
-                            Image(systemName: "arrow.down.circle.fill")
-                            Text("Eine neue Version von TherDia ist in TestFlight verfügbar. Bitte aktualisieren.")
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Ups, und schon wieder wartet eine Verbesserung auf Deinen Test 🥳! Diesmal ist es Build \(testFlightVersion.newBuild ?? "?"). Bitte über TestFlight aktualisieren! Die Neuerungen findest Du in den")
                                 .font(.subheadline.weight(.semibold))
                                 .fixedSize(horizontal: false, vertical: true)
+                            Button("Informationen") { showInformation = true }
+                                .font(.subheadline.bold())
+                                .underline()
+                                .accessibilityLabel("Informationen zu den Neuerungen öffnen")
                         }
                         .foregroundStyle(Color(red: 0.0, green: 0.52, blue: 0.56))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel("Neue TherDia-Version in TestFlight verfügbar")
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -300,6 +303,16 @@ struct DiaryEditorView: View {
                     Button { Task { await model.sync() } } label: { Image(systemName: "arrow.triangle.2.circlepath") }
                         .disabled(model.isSyncing || !model.connected)
                         .accessibilityLabel("Jetzt synchronisieren")
+                }
+            }
+            .sheet(isPresented: $showInformation) {
+                NavigationStack {
+                    InformationView(testFlightVersion: testFlightVersion)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Fertig") { showInformation = false }
+                            }
+                        }
                 }
             }
             .sheet(isPresented: $showDateJump) {

@@ -10,6 +10,7 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: '17.0'
     MARKETING_VERSION: '1.0.0'
     CURRENT_PROJECT_VERSION: '1'
+    THERDIA_RELEASE_NOTES: ''
     DROPBOX_APP_KEY: ''
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -35,6 +36,7 @@ targets:
         CFBundlePackageType: APPL
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        TherDiaBuildHighlights: $(THERDIA_RELEASE_NOTES)
         DropboxAppKey: $(DROPBOX_APP_KEY)
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}

@@ -167,11 +167,23 @@ def make_manifest(api, bundle_id):
     if not app:
         raise RuntimeError("TherDia was not found in App Store Connect")
     chosen = newest_testable_build(api, app["id"])
+    highlights = []
+    # Only attach public notes if they belong to the exact build confirmed by Apple.
+    # An upload by itself does not establish real-time TestFlight availability.
+    try:
+        with open("testflight-build-notes.json", encoding="utf-8") as file:
+            release = json.load(file)
+        if (chosen and release.get("availableVersion") == chosen[0]
+                and str(release.get("availableBuild")) == chosen[1]):
+            highlights = [str(x) for x in release.get("releaseHighlights", []) if isinstance(x, str)][:8]
+    except (OSError, ValueError, TypeError):
+        pass
     return {
         "schemaVersion": 1,
         "bundleId": bundle_id,
         "availableVersion": chosen[0] if chosen else None,
         "availableBuild": chosen[1] if chosen else None,
+        "releaseHighlights": highlights,
     }
 
 
