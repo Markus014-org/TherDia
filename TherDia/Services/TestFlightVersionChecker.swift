@@ -9,6 +9,7 @@ struct TestFlightAvailability: Decodable {
     let bundleId: String
     let availableVersion: String?
     let availableBuild: String?
+    let releaseHighlights: [String]?
 }
 
 enum TestFlightVersionLogic {
@@ -35,6 +36,7 @@ enum TestFlightVersionLogic {
 final class TestFlightVersionChecker: ObservableObject {
     @Published private(set) var updateAvailable = false
     @Published private(set) var newBuild: String?
+    @Published private(set) var newHighlights: [String] = []
 
     private let manifestURL = URL(string:
         "https://raw.githubusercontent.com/Markus014-org/TherDia/main/testflight-availability.json"
@@ -64,6 +66,7 @@ final class TestFlightVersionChecker: ObservableObject {
                   let availableBuild = manifest.availableBuild else {
                 updateAvailable = false
                 newBuild = nil
+                newHighlights = []
                 return
             }
             let installedVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -76,11 +79,13 @@ final class TestFlightVersionChecker: ObservableObject {
             )
             updateAvailable = newer
             newBuild = newer ? availableBuild : nil
+            newHighlights = newer ? (manifest.releaseHighlights ?? []) : []
         } catch {
             // A network outage cannot prove an update exists. Never invent
             // availability or show an error over the diary.
             updateAvailable = false
             newBuild = nil
+            newHighlights = []
         }
     }
 }
