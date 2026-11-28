@@ -371,7 +371,9 @@ final class TherDiaTests: XCTestCase {
     func testImpactEncodedSchoolAndTherapyValues() throws {
         let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-28"))
         var draft = DayDraft()
-        draft.school = School(hasSchool: true, attended: true, online: true, inPerson: false)
+        draft.school.hasSchool = true
+        draft.school.attended = true
+        draft.school.online = true
         draft.therapy = Therapy(scheduled: true, kind: .kjp, participated: true)
         let record = DayRecord(fields: [
             DiaryField.school.rawValue: revision(try DiaryCodec.encode(draft.school), at: 20),
