@@ -7,6 +7,12 @@ struct ImpactTrendChart: View {
     let endDate: Date
 
     private var maximum: Double { ImpactAnalysisData.yMaximum(for: points) }
+    private var xDomain: ClosedRange<Date> {
+        let start = Calendar.current.startOfDay(for: startDate)
+        let end = Calendar.current.date(byAdding: .day, value: 1,
+            to: Calendar.current.startOfDay(for: endDate)) ?? endDate
+        return start...end
+    }
 
     var body: some View {
         Chart(points) { point in
@@ -29,8 +35,7 @@ struct ImpactTrendChart: View {
                                    range: ImpactSeries.allCases.map { ImpactTrendPalette.color(for: $0) })
         .chartLegend(.hidden)
         .chartYScale(domain: 0...maximum)
-        .chartXScale(domain: Calendar.current.startOfDay(for: startDate)...
-            (Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: endDate)) ?? endDate))
+        .chartXScale(domain: xDomain)
         .chartYAxis {
             AxisMarks(position: .leading)
         }
