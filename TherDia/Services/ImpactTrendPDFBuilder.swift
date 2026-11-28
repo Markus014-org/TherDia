@@ -78,21 +78,21 @@ enum ImpactTrendPDFBuilder {
             y += draw("Legende · Kennwerte der Linien", x: margin, y: y,
                       width: usable, size: 12, bold: true, color: ink)
 
-            let colWidth = (usable - 26) / 2
+            let colWidth = (usable - 32) / 3
             let rowStart = y
             var maxY = y
             for (index, series) in legend.enumerated() {
-                let column = index % 2
-                let row = index / 2
-                let x = margin + CGFloat(column) * (colWidth + 26)
-                let lineY = rowStart + CGFloat(row) * 32
+                let column = index % 3
+                let row = index / 3
+                let x = margin + CGFloat(column) * (colWidth + 16)
+                let lineY = rowStart + CGFloat(row) * 40
                 UIColor(ImpactTrendPalette.color(for: series)).setFill()
                 UIBezierPath(ovalIn: CGRect(x: x, y: lineY + 2, width: 9, height: 9)).fill()
                 _ = draw(series.title, x: x + 14, y: lineY, width: colWidth - 14,
                          size: 9, bold: true, color: ink)
                 _ = draw(series.explanation, x: x + 14, y: lineY + 12,
                          width: colWidth - 14, size: 7.5, color: muted)
-                maxY = max(maxY, lineY + 32)
+                maxY = max(maxY, lineY + 40)
             }
             _ = draw("Linien verbinden dokumentierte Tage. Fehlende Angaben werden nicht als 0 gewertet. "
                      + "Die Ereignis-Skalen beschreiben Art/Häufigkeit, keine Ursache-Wirkung-Beziehung "
