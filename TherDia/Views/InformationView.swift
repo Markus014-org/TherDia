@@ -3,9 +3,12 @@ import SwiftUI
 /// In-app manual. All descriptions reflect the implemented data model and
 /// synchronization behavior; the guide is available without internet.
 struct InformationView: View {
+    @ObservedObject var testFlightVersion: TestFlightVersionChecker
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                releaseInformation
                 introduction
                 quickStart
                 diaryGuide
@@ -14,6 +17,7 @@ struct InformationView: View {
                 savingGuide
                 reminderGuide
                 reportsGuide
+                impactGuide
                 pdfGuide
                 syncGuide
                 encryptionGuide
@@ -25,6 +29,40 @@ struct InformationView: View {
         .background(TherDiaTheme.canvas)
         .navigationTitle("Information")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var releaseInformation: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Version \(TherDiaBuildInfo.version) · Build \(TherDiaBuildInfo.build)")
+                .font(.subheadline.bold())
+            if testFlightVersion.updateAvailable {
+                Text("Neuer TestFlight-Build \(testFlightVersion.newBuild ?? "?") · Neuerungen")
+                    .font(.headline)
+                if testFlightVersion.newHighlights.isEmpty {
+                    Text("Für diesen neuen Build liegen noch keine Kurzbeschreibungen vor.")
+                        .font(.subheadline)
+                } else {
+                    ForEach(testFlightVersion.newHighlights, id: \.self) { item in
+                        Label(item, systemImage: "sparkles")
+                            .font(.subheadline)
+                    }
+                }
+            } else {
+                Text("Neuerungen dieses Builds").font(.headline)
+                if TherDiaBuildInfo.currentHighlights.isEmpty {
+                    Text("Für diesen Build sind keine separaten Neuerungen hinterlegt.")
+                        .font(.subheadline)
+                } else {
+                    ForEach(TherDiaBuildInfo.currentHighlights, id: \.self) { item in
+                        Label(item, systemImage: "sparkles")
+                            .font(.subheadline)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(Color(red: 0.0, green: 0.52, blue: 0.56))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
     }
 
     private var introduction: some View {
@@ -70,7 +108,7 @@ struct InformationView: View {
                      icon: "slider.horizontal.3")
             Divider()
             HelpLine("Änderungen an älteren Tagen",
-                     "Du kannst bereits gespeicherte Tage bearbeiten. TherDia zeigt bei vorhandenen Werten einen Vergleich und fragt vor dem Überschreiben nach deiner Zustimmung.",
+                     "Bereits gespeicherte Tage können lokal über „Tag speichern“ geändert werden. Erst bei widersprüchlichen Dropbox-Änderungen auf verschiedenen Geräten zeigt TherDia eine Konfliktprüfung mit einzelnen Entscheidungen.",
                      icon: "square.and.pencil")
         }
     }
@@ -78,7 +116,7 @@ struct InformationView: View {
     private var updateGuide: some View {
         SectionCard("TestFlight · Neue Version erkennen") {
             HelpLine("Türkiser Hinweis im Tagebuch",
-                     "Wenn eine neuere, von Apple für interne Tests bereitgestellte TherDia-Version verfügbar ist, erscheint oben links im Tagebuch ein türkisfarbener Hinweis. Nach dem Aktualisieren auf diese Version wird der Hinweis nicht mehr angezeigt.",
+                     "Ist bei Apple ein neuer interner TestFlight-Build verfügbar, erscheint oben im Tagebuch eine türkise Meldung mit Buildnummer und dem Button „Informationen“. Er führt zur Informationsseite mit den Neuerungen genau dieses Builds.",
                      icon: "arrow.down.circle")
             Divider()
             HelpLine("App aktualisieren",
@@ -86,7 +124,7 @@ struct InformationView: View {
                      icon: "arrow.down.app")
             Divider()
             HelpLine("Wann wird geprüft?",
-                     "TherDia fragt beim Öffnen beziehungsweise erneuten Aktivieren der App eine über GitHub bereitgestellte Versionsinformation ab. Diese wird regelmäßig mit Apples TestFlight-Status abgeglichen. Ohne Internet oder wenn die Abfrage fehlschlägt, kann der Hinweis fehlen.",
+                     "TherDia prüft beim Öffnen und erneuten Aktivieren die über GitHub bereitgestellte TestFlight-Verfügbarkeit. Die Informationsseite zeigt links oben die installierte Versions- und Buildnummer sowie nur die zugehörigen Neuerungen. Ohne Internet oder bei Fehlern kann ein Update-Hinweis fehlen.",
                      icon: "wifi")
             Text("Ein grüner GitHub-Build-Check oder ein erfolgreicher Upload allein bedeutet noch nicht, dass die Version bereits in TestFlight installiert werden kann.")
                 .font(.footnote)
@@ -101,7 +139,7 @@ struct InformationView: View {
                      icon: "pills")
             Divider()
             HelpLine("Notmedikation",
-                     "Wähle Ja oder Nein. Bei Ja gibst du Art und Menge ein; die Uhrzeit kann mit einem iOS-Wheel-Picker erfasst werden. Direkt unter der Uhrzeit kannst du angeben, ob Müdigkeit als Folge aufgetreten ist (Ja, Nein oder nicht angegeben). Anschließend lässt sich das Wohlbefinden nach der Medikation mit einem fünfstufigen Regler und einer optionalen Notiz dokumentieren. In der Tagesübersicht erscheint ein blauer Punkt.",
+                     "Über „Notmedikation hinzufügen“ kannst du beliebig viele Einnahmen pro Tag mit Art, Menge, Uhrzeit (Wheel-Picker), Müdigkeit als Folge, Wohlbefinden danach und Freitext erfassen. Bereits gespeicherte Einträge erscheinen zunächst nur lesbar; jede Einnahme kann einzeln über „Bearbeiten“ verändert oder entfernt werden. Mit „Tag speichern“ werden Änderungen übernommen. In Berichten markieren blaue Punkte Tage mit Notmedikation.",
                      icon: "cross.vial.fill")
             Divider()
             HelpLine("Aggressives Verhalten",
@@ -187,6 +225,26 @@ struct InformationView: View {
             HelpLine("Statistiken oder Tagesliste",
                      "Wechsle zwischen Diagrammen, Prozentwerten und zeitlichem Verlauf oder der chronologischen Liste. Ausgewertet werden unter anderem Wohlbefinden nach Notmedikation, deren Zeitpunkt und eventuelle Müdigkeit sowie Schule, Begegnungen und Bildschirmzeit. Ein ausdrücklich nicht beantwortetes Feld wird nicht als „Nein“ gedeutet. Die Statistiken beziehen sich auf dokumentierte Tage beziehungsweise auf die jeweils erfassten Angaben – nicht automatisch auf alle Kalendertage.",
                      icon: "chart.bar")
+        }
+    }
+
+    private var impactGuide: some View {
+        SectionCard("Neue Auswertung · Ereignisse und Wohlbefinden") {
+            HelpLine("Separater Verlaufsvergleich",
+                     "Öffne unter Berichte den Verlaufsvergleich. Dort wählst du unabhängig von den übrigen Berichtsfiltern die letzten 7, 14, 30 oder 90 Tage oder einen eigenen Datumsbereich.",
+                     icon: "chart.xyaxis.line")
+            Divider()
+            HelpLine("Ereignisse kombinieren",
+                     "Das Tagesbefinden (1 = extrem schlecht bis 5 = gut) bleibt als Vergleichslinie sichtbar. Du kannst Basismedikation, Notmedikation, Schulteilnahme, Therapie, Unternehmungen, Begegnungen, Bildschirmzeit und aggressives Verhalten gleichzeitig auswählen. Die Legende erklärt die jeweiligen Kennwerte.",
+                     icon: "checklist")
+            Divider()
+            HelpLine("Kennwerte richtig lesen",
+                     "Online-Schule wird mit 1, Präsenz mit 2 dargestellt; KJP mit 1, ASS mit 2. Medikamentenzahlen und Begegnungen sind Anzahlen. Bildschirmzeit wird für die gemeinsame Darstellung von 0 bis 24 Stunden auf 0 bis 5 skaliert. Ereignisse und Befinden sind unterschiedliche Messgrößen. Eine Gleichzeitigkeit belegt keine Ursache oder medizinische Wirkung.",
+                     icon: "info.circle")
+            Divider()
+            HelpLine("Diagramm-PDF",
+                     "Den Graphen kannst du mit Zeitraum, optionalem Patientennamen und einer verständlichen Legende als PDF erstellen, anzeigen, speichern, versenden oder über das iOS-Teilen-Menü drucken. Das exportierte PDF ist nicht verschlüsselt.",
+                     icon: "square.and.arrow.up")
         }
     }
 
