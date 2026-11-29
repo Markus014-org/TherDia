@@ -270,9 +270,12 @@ enum ImpactAnalysisData {
             output.append(ImpactPoint(date: upper.addingTimeInterval(-1), series: .baseMedication,
                                       value: current))
         }
-        // Keep endpoints outside the visible range out of the chart.
-        return output.filter { $0.date >= lower && $0.date < upper }
-            .sorted { $0.date < $1.date }
+        // Merge overlapping segment boundaries to avoid duplicate SwiftUI IDs.
+        var byDate: [Date: ImpactPoint] = [:]
+        for point in output where point.date >= lower && point.date < upper {
+            byDate[point.date] = point
+        }
+        return byDate.values.sorted { $0.date < $1.date }
     }
 
     static func intakeDate(_ text: String?, on date: Date) -> Date? {
