@@ -139,7 +139,7 @@ struct InformationView: View {
     private var dailyCategories: some View {
         SectionCard("3 · Alle Tagebuch-Kategorien") {
             HelpLine("Basis-Medikation",
-                     "Art und Menge stehen jeweils in einer Zeile. Über „Medikament hinzufügen“ lassen sich weitere Präparate eintragen; die Voreinstellungen sind pro Tag veränderbar.",
+                     "Art und Menge stehen jeweils in einer Zeile. Über „Medikament hinzufügen“ lassen sich weitere Präparate erfassen. Du kannst alle Präparate entfernen, um für diesen Tag ausdrücklich keine Basismedikation zu dokumentieren; die Auswertung berücksichtigt dann den verzögerten Abfall der Referenzkurve.",
                      icon: "pills")
             Divider()
             HelpLine("Notmedikation",
