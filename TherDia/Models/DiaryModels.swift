@@ -234,6 +234,8 @@ struct Therapy: Codable, Equatable {
 struct Outing: Codable, Equatable {
     var happened: Bool = false
     var activity: String = ""
+    // Optional HH:mm, legacy Dropbox entries without time remain readable.
+    var time: String? = nil
     var affectedWellbeing: Bool = false
     var effect: Wellbeing = .fairlyGood
     var notes: String = ""
@@ -284,6 +286,10 @@ struct DayDraft: Equatable {
         if !school.attended { school.online = false; school.inPerson = false }
         if !therapy.scheduled { therapy.participated = false }
         outing.activity = outing.activity.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let entered = outing.time {
+            let cleaned = entered.trimmingCharacters(in: .whitespacesAndNewlines)
+            outing.time = cleaned.isEmpty ? nil : cleaned
+        }
         outing.notes = outing.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         if !outing.happened { outing = Outing() }
         if !outing.affectedWellbeing { outing.notes = "" }
@@ -325,6 +331,17 @@ struct DayDraft: Equatable {
         }
         if outing.happened && outing.activity.isEmpty {
             return "Bitte die Unternehmung beschreiben."
+        }
+        if outing.happened, let entered = outing.time {
+            let parts = entered.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2,
+                  parts[0].count == 2, parts[1].count == 2,
+                  parts[0].allSatisfy({ $0.isASCII && $0.isNumber }),
+                  parts[1].allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let hour = Int(parts[0]), let minute = Int(parts[1]),
+                  (0...23).contains(hour), (0...59).contains(minute) else {
+                return "Bitte die Uhrzeit der Unternehmung als HH:mm eingeben oder das Feld leer lassen."
+            }
         }
         return nil
     }
@@ -450,7 +467,9 @@ enum FieldDescription {
         case .outing:
             guard let value = DiaryCodec.decode(Outing.self, json) else { return "Unbekannt" }
             if !value.happened { return "Keine Unternehmung" }
-            return value.activity + (value.affectedWellbeing ? " · Einfluss: \(value.effect.title)" : " · Kein Einfluss")
+            return value.activity
+                + (value.time.map { " · " + $0 + " Uhr" } ?? "")
+                + (value.affectedWellbeing ? " · Einfluss: \(value.effect.title)" : " · Kein Einfluss")
                 + (value.notes.isEmpty ? "" : " · \(value.notes)")
         case .people:
             return DiaryCodec.decode([String].self, json)?.joined(separator: ", ").nilIfEmpty ?? "Keine Begegnungen"
