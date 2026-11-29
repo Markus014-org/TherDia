@@ -225,41 +225,48 @@ enum ImpactAnalysisData {
 
     static func basePoints(days: [PDFReportDay], reference: MedicationList,
                            from lower: Date, before upper: Date) -> [ImpactPoint] {
-        let data = days.filter { $0.record.field(.baseMedication) != nil }
+        // A documented day with no base-medication field is explicitly treated
+        // as no registered dose, but completely absent days are not filled in.
+        let data = days
         guard let first = data.first else { return [] }
         let baseline = reference.items.contains(where: { !$0.name.isEmpty })
             ? reference.items : first.draft.baseMedication.items
         let events: [BaseTransition] = data.compactMap { day in
-            guard let value = relativeAmount(day.draft.baseMedication.items, reference: baseline) else {
-                return nil // No invented equivalence for unparseable medication units.
+            let value: Double?
+            if day.record.field(.baseMedication) == nil {
+                value = 0 // This specific diary day does not contain base medication.
+            } else {
+                value = relativeAmount(day.draft.baseMedication.items, reference: baseline)
             }
+            guard let value else { return nil } // Incomparable medication: leave a gap.
             let afterDay = calendar.date(byAdding: .day, value: 1, to: day.date) ?? day.date
             return BaseTransition(date: afterDay, value: value)
         }
         guard let initial = events.first else { return [] }
-        let initialValue = relativeAmount(first.draft.baseMedication.items, reference: baseline) ?? initial.value
+        let initialValue = first.record.field(.baseMedication) == nil ? 0 :
+            (relativeAmount(first.draft.baseMedication.items, reference: baseline) ?? initial.value)
+        let initialDate = max(lower, first.date)
         var output: [ImpactPoint] = []
-        var previous = initialValue
-        var previousEnd = lower
+        var current = initialValue
+        var last = initialDate
         for event in events where event.date < upper {
-            if event.date > previousEnd {
-                output.append(ImpactPoint(date: max(lower, previousEnd), series: .baseMedication,
-                                          value: previous))
-                output.append(ImpactPoint(date: event.date, series: .baseMedication, value: previous))
+            guard event.date >= initialDate else { continue }
+            if event.date > last {
+                output.append(ImpactPoint(date: last, series: .baseMedication, value: current))
+                output.append(ImpactPoint(date: event.date, series: .baseMedication, value: current))
             }
-            // Relative dose changes and explicit absence transition over 24h.
             let finish = event.date.addingTimeInterval(daySeconds)
-            output.append(ImpactPoint(date: event.date, series: .baseMedication, value: previous))
-            output.append(ImpactPoint(date: min(finish, upper), series: .baseMedication,
-                                      value: event.value))
-            previous = event.value
-            previousEnd = finish
+            output.append(ImpactPoint(date: event.date, series: .baseMedication, value: current))
+            output.append(ImpactPoint(date: finish, series: .baseMedication, value: event.value))
+            current = event.value
+            last = finish
         }
-        if previousEnd < upper {
-            output.append(ImpactPoint(date: max(previousEnd, lower), series: .baseMedication, value: previous))
+        if last < upper {
+            output.append(ImpactPoint(date: last, series: .baseMedication, value: current))
             output.append(ImpactPoint(date: upper.addingTimeInterval(-1), series: .baseMedication,
-                                      value: previous))
+                                      value: current))
         }
+        // Keep endpoints outside the visible range out of the chart.
         return output.filter { $0.date >= lower && $0.date < upper }
             .sorted { $0.date < $1.date }
     }
