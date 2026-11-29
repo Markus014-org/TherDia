@@ -492,6 +492,38 @@ final class TherDiaTests: XCTestCase {
             [Medication(name: "A", quantity: "5 ml")], reference: baseline))
     }
 
+    func testBaseMedicationHalfDoseThenMissingDayDecaysOverFollowingDay() throws {
+        let start = try XCTUnwrap(DiaryCodec.date(from: "2026-11-25"))
+        let second = try XCTUnwrap(DiaryCodec.date(from: "2026-11-26"))
+        let third = try XCTUnwrap(DiaryCodec.date(from: "2026-11-27"))
+        let fourth = try XCTUnwrap(DiaryCodec.date(from: "2026-11-28"))
+        let fifth = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        let ref = MedicationList(items: [Medication(name: "Basis", quantity: "10 mg")])
+        func day(_ date: Date, amount: String?) throws -> PDFReportDay {
+            let record: DayRecord
+            if let amount {
+                let med = MedicationList(items: [Medication(name: "Basis", quantity: amount)])
+                record = DayRecord(fields: [
+                    DiaryField.baseMedication.rawValue: revision(try DiaryCodec.encode(med), at: 20)
+                ])
+            } else {
+                // A diary day exists, but base medication was not recorded.
+                record = DayRecord(fields: [
+                    DiaryField.wellbeing.rawValue: revision("0", at: 20)
+                ])
+            }
+            return PDFReportDay(date: date, record: record, draft: record.draft())
+        }
+        let days = [try day(start, amount: "10 mg"), try day(second, amount: "5 mg"),
+                    try day(third, amount: nil)]
+        let upper = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: fifth))
+        let points = ImpactAnalysisData.basePoints(days: days, reference: ref,
+                                                   from: start, before: upper)
+        XCTAssertEqual(points.first(where: { $0.date == third })?.value, 2)
+        XCTAssertEqual(points.first(where: { $0.date == fourth })?.value, 1)
+        XCTAssertEqual(points.first(where: { $0.date == fifth })?.value, 0)
+    }
+
     func testImpactWellbeingReplacementAtTwoHoursAndOutingMarker() throws {
         let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
         var draft = DayDraft()
