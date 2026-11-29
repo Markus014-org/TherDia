@@ -31,7 +31,7 @@ struct ImpactTrendChart: View {
                     y: .value("Befinden", point.value),
                     series: .value("Reihe", "Tagesbefinden")
                 )
-                .interpolationMethod(.stepStart)
+                .interpolationMethod(.linear)
                 .foregroundStyle(ImpactTrendPalette.wellbeingGradient(maximum: maximum))
                 .lineStyle(StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
             }

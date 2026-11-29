@@ -24,7 +24,7 @@ enum ImpactSeries: String, CaseIterable, Identifiable, Hashable {
     var explanation: String {
         switch self {
         case .wellbeing:
-            return "Waagerechte Tagesabschnitte 0–24 Uhr, verbunden an Änderungen; Befinden nach Notmedikation ab 2 Std., nach Unternehmung zur Uhrzeit"
+            return "Sinusähnlich geglättet mit kurzen Plateaus: Tageswert um 12 Uhr, bei Änderungen mittig zwischen 08 Uhr und erster Änderung; ohne Unternehmungsuhrzeit 14 Uhr"
         case .baseMedication:
             return "Referenzmenge = 2; Dosisänderung und ausdrücklich fehlende Einnahme: Übergang über 24 Std."
         case .rescueMedication:
@@ -34,7 +34,7 @@ enum ImpactSeries: String, CaseIterable, Identifiable, Hashable {
         case .therapy:
             return "Balken: KJP 12–15 Uhr (0,5 geplant / 1 besucht); ASS 08–11 Uhr (1,5 geplant / 2 besucht)"
         case .outing:
-            return "Einzelpunkt zur erfassten Uhrzeit; ältere Einträge ohne Uhrzeit am Tagesende markiert"
+            return "Einzelpunkt zur erfassten Uhrzeit; ohne Uhrzeit um 14 Uhr markiert"
         case .encounters:
             return "Balken über 3 Stunden ab eingetragener Uhrzeit; 1 Person = 1, jede weitere +0,25; ohne Uhrzeit 12–15 Uhr (Platzhalter)"
         case .screenTime:
@@ -100,7 +100,7 @@ enum ImpactAnalysisData {
                 // as bars; the outing remains an isolated point.
                 let noon = calendar.date(byAdding: .hour, value: 12, to: day.date) ?? day.date
                 if series == .outing {
-                    let fallback = calendar.date(byAdding: .hour, value: 23, to: day.date) ?? day.date
+                    let fallback = calendar.date(byAdding: .hour, value: 14, to: day.date) ?? day.date
                     points.append(ImpactPoint(
                         date: intakeDate(day.draft.outing.time, on: day.date) ?? fallback,
                         series: series, value: value))
@@ -124,45 +124,110 @@ enum ImpactAnalysisData {
         }
     }
 
-    /// For each documented day, use the daily value from midnight until the next
-    /// recorded wellbeing change. The final value stays horizontal until 24:00.
-    /// Swift Charts' stepStart interpolation supplies the vertical connections.
+    /// A smoothed, sine-like curve. Wellbeing assessments remain exact anchors;
+    /// half-cosine transitions between short horizontal plateaus do not overshoot.
+    /// The initial assessment peaks at 12:00 on unchanged days, otherwise midway
+    /// between 08:00 and the day's first recorded change.
     static func wellbeingPoints(days: [PDFReportDay], from lower: Date, before upper: Date) -> [ImpactPoint] {
-        var result: [ImpactPoint] = []
+        let plateau: TimeInterval = 20 * 60
+        // Limit the number of Chart marks for 90-day PDF exports while
+        // retaining exact event and peak timestamps independently of sampling.
+        let sampleInterval: TimeInterval =
+            upper.timeIntervalSince(lower) > 30 * daySeconds ? 30 * 60 : 10 * 60
+        struct Anchor {
+            let time: Date
+            let value: Double
+        }
+        var anchors: [Anchor] = []
+        var boundaries: [Date] = []
+
         for day in days {
             guard day.record.field(.wellbeing) != nil else { continue }
             let start = calendar.startOfDay(for: day.date)
-            let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(daySeconds)
-            let final = tomorrow.addingTimeInterval(-1)
-            var dayPoints: [ImpactPoint] = [
-                ImpactPoint(date: start, series: .wellbeing, value: Double(day.draft.wellbeing.score))
-            ]
-            for rescue in day.draft.rescueMedication.items {
-                guard let after = rescue.wellbeingAfter,
-                      let taken = intakeDate(rescue.time, on: start),
-                      let at = calendar.date(byAdding: .hour, value: 2, to: taken),
-                      at >= start, at < tomorrow else { continue }
-                dayPoints.append(ImpactPoint(date: at, series: .wellbeing, value: Double(after.score)))
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: start)
+                ?? start.addingTimeInterval(daySeconds)
+            let baseline = Double(day.draft.wellbeing.score)
+            var changes: [Anchor] = []
+            for medication in day.draft.rescueMedication.items {
+                guard let after = medication.wellbeingAfter,
+                      let taken = intakeDate(medication.time, on: start),
+                      let changedAt = calendar.date(byAdding: .hour, value: 2, to: taken),
+                      changedAt >= start, changedAt < tomorrow else { continue }
+                changes.append(Anchor(time: changedAt, value: Double(after.score)))
             }
             if day.draft.outing.happened && day.draft.outing.affectedWellbeing {
-                let fallback = calendar.date(byAdding: .hour, value: 23, to: start) ?? start
-                let at = intakeDate(day.draft.outing.time, on: start) ?? fallback
-                dayPoints.append(ImpactPoint(date: at, series: .wellbeing,
-                                             value: Double(day.draft.outing.effect.score)))
+                let fallback = calendar.date(byAdding: .hour, value: 14, to: start) ?? start
+                let time = intakeDate(day.draft.outing.time, on: start) ?? fallback
+                changes.append(Anchor(time: time, value: Double(day.draft.outing.effect.score)))
             }
-            // If two events share a time, the last explicitly entered value wins.
-            var byTime: [Date: ImpactPoint] = [:]
-            for point in dayPoints { byTime[point.date] = point }
-            let sorted = byTime.values.sorted { $0.date < $1.date }
-            if let last = sorted.last {
-                result += sorted
-                if final > last.date {
-                    result.append(ImpactPoint(date: final, series: .wellbeing, value: last.value))
-                }
+            // If two changes coincide, preserve the last explicitly entered one.
+            var changedByTime: [Date: Anchor] = [:]
+            for change in changes { changedByTime[change.time] = change }
+            let ordered = changedByTime.values.sorted { $0.time < $1.time }
+            let initialTime: Date
+            if let first = ordered.first {
+                let eight = calendar.date(byAdding: .hour, value: 8, to: start) ?? start
+                let left = first.time > eight ? eight : start
+                initialTime = left.addingTimeInterval(first.time.timeIntervalSince(left) / 2)
+            } else {
+                initialTime = calendar.date(byAdding: .hour, value: 12, to: start) ?? start
+            }
+            anchors.append(Anchor(time: initialTime, value: baseline))
+            anchors += ordered
+            boundaries.append(start)
+            boundaries.append(tomorrow)
+        }
+
+        guard !anchors.isEmpty else { return [] }
+        var distinct: [Date: Anchor] = [:]
+        for anchor in anchors { distinct[anchor.time] = anchor }
+        let sorted = distinct.values.sorted { $0.time < $1.time }
+
+        // Hold each anchor flat briefly. Between consecutive anchors, use
+        // y(t) = a + (b-a) * (1-cos(pi*t))/2, t from 0 to 1.
+        // This reaches each anchor with zero slope and no artificial oscillation.
+        func sample(at time: Date) -> Double {
+            guard let first = sorted.first else { return 0 }
+            if time <= first.time { return first.value }
+            guard let last = sorted.last else { return first.value }
+            if time >= last.time { return last.value }
+            for i in 1..<sorted.count {
+                let a = sorted[i - 1], b = sorted[i]
+                if time > b.time { continue }
+                if a.value == b.value { return a.value }
+                let span = b.time.timeIntervalSince(a.time)
+                let halfHold = min(plateau / 2, span / 4)
+                let from = a.time.addingTimeInterval(halfHold)
+                let to = b.time.addingTimeInterval(-halfHold)
+                if time <= from { return a.value }
+                if time >= to { return b.value }
+                let fraction = time.timeIntervalSince(from) / to.timeIntervalSince(from)
+                let ease = (1 - cos(.pi * fraction)) / 2
+                return a.value + (b.value - a.value) * ease
+            }
+            return last.value
+        }
+
+        var timestamps: Set<Date> = Set(boundaries.filter { $0 >= lower && $0 < upper })
+        timestamps.insert(lower)
+        timestamps.insert(upper.addingTimeInterval(-1))
+        for anchor in sorted {
+            for time in [anchor.time.addingTimeInterval(-plateau / 2),
+                         anchor.time,
+                         anchor.time.addingTimeInterval(plateau / 2)]
+                where time >= lower && time < upper {
+                timestamps.insert(time)
             }
         }
-        return result.filter { $0.date >= lower && $0.date < upper }
-            .sorted { $0.date < $1.date }
+        var tick = lower
+        while tick < upper {
+            timestamps.insert(tick)
+            tick = tick.addingTimeInterval(sampleInterval)
+        }
+
+        return timestamps.sorted().map {
+            ImpactPoint(date: $0, series: .wellbeing, value: sample(at: $0))
+        }
     }
 
     /// The time range is a plotted interval; it does not assert that screen

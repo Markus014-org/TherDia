@@ -239,7 +239,7 @@ struct InformationView: View {
                      icon: "chart.xyaxis.line")
             Divider()
             HelpLine("Farbiger Befindensverlauf",
-                     "Das Befinden wird an jedem dokumentierten Tag als waagerechte Linie von 00:00 bis 24:00 Uhr angezeigt. An Änderungszeitpunkten verbindet ein senkrechter Übergang die Werte. Die dickere Linie nutzt die bekannten Qualitätsfarben mit weichen Farbverläufen. Zwei Stunden nach erfasster Notmedikation wird das Befinden danach berücksichtigt. Bei Unternehmungen zählt die erfasste Uhrzeit, bei alten Einträgen ohne Uhrzeit 23 Uhr.",
+                     "Die Befindenskurve verläuft sinusähnlich und hat an den erfassten Befindenswerten kurze waagerechte Abschnitte mit weichen Übergängen. Ohne Befindensänderung liegt der Tages-Scheitelpunkt um 12 Uhr; bei Änderungen liegt er zwischen 08 Uhr und der ersten Änderung. Eine Bewertung nach Notmedikation wird zwei Stunden nach der Einnahme berücksichtigt. Bei Unternehmungen zählt die erfasste Uhrzeit, ohne Zeitangabe wird 14 Uhr verwendet. Die dickere Linie behält die bekannten Qualitätsfarben mit weichen Farbverläufen.",
                      icon: "heart.fill")
             Divider()
             HelpLine("Schematischer Verlauf der Basismedikation",
@@ -255,7 +255,7 @@ struct InformationView: View {
                      icon: "graduationcap")
             Divider()
             HelpLine("Unternehmungen, Begegnungen, Bildschirmzeit",
-                     "Unternehmungen erscheinen als Einzelpunkte zur erfassten Uhrzeit (ohne Uhrzeit um 23 Uhr). Begegnungen werden als dreistündige Balken ab erfasster Uhrzeit dargestellt; eine Person = 1, jede weitere +0,25 (ohne Uhrzeit ersatzweise 12–15 Uhr). Bildschirmzeit wird als Tagesbalken von 00 bis 24 Uhr gezeigt; dessen Höhe entspricht der gesamten Bildschirmzeit in Stunden, nicht der tatsächlichen Nutzungszeit. Aggressives Verhalten bleibt 0 = Nein, 1 = Ja.",
+                     "Unternehmungen erscheinen als Einzelpunkte zur erfassten Uhrzeit (ohne Uhrzeit um 14 Uhr). Begegnungen werden als dreistündige Balken ab erfasster Uhrzeit dargestellt; eine Person = 1, jede weitere +0,25 (ohne Uhrzeit ersatzweise 12–15 Uhr). Bildschirmzeit wird als Tagesbalken von 00 bis 24 Uhr gezeigt; dessen Höhe entspricht der gesamten Bildschirmzeit in Stunden, nicht der tatsächlichen Nutzungszeit. Aggressives Verhalten bleibt 0 = Nein, 1 = Ja.",
                      icon: "person.2")
             Divider()
             HelpLine("Diagramm-PDF und Einordnung",
