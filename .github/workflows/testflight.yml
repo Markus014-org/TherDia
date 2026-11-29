@@ -6,7 +6,7 @@ permissions:
   actions: read
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       TEAMID: ${{ secrets.TEAMID }}
       GH_PAT: ${{ secrets.GH_PAT }}
@@ -53,11 +53,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # App Store Connect requires iOS 26 SDK or later.
+          # App Store Connect requires iOS 27 SDK from April 2027; use it now.
           xcodebuild -version
           SDK_MAJOR=$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)
-          if [ "$SDK_MAJOR" -lt 26 ]; then
-            echo "::error::iOS SDK 26 or later required, got $(xcrun --sdk iphoneos --show-sdk-version)"
+          if [ "$SDK_MAJOR" -lt 27 ]; then
+            echo "::error::iOS SDK 27 or later required, got $(xcrun --sdk iphoneos --show-sdk-version)"
             exit 1
           fi
           xcodegen generate
