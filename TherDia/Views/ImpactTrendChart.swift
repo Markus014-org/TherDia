@@ -29,7 +29,7 @@ struct ImpactTrendChart: View {
                     series: .value("Reihe", "Tagesbefinden")
                 )
                 .interpolationMethod(.linear)
-                .foregroundStyle(ImpactTrendPalette.wellbeingGradient)
+                .foregroundStyle(ImpactTrendPalette.wellbeingGradient(maximum: maximum))
                 .lineStyle(StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
             }
             ForEach(events) { point in
@@ -67,13 +67,17 @@ struct ImpactTrendChart: View {
 }
 
 enum ImpactTrendPalette {
-    // Smooth gradient across the full displayed wellbeing range.
-    static var wellbeingGradient: LinearGradient {
-        LinearGradient(stops: [
+    // Stops stay aligned with wellbeing scores 1–5 even if screen time or
+    // overlapping medication creates a chart maximum above five.
+    static func wellbeingGradient(maximum: Double = 5) -> LinearGradient {
+        let scale = max(5, maximum)
+        return LinearGradient(stops: [
             .init(color: TherDiaTheme.quality(.veryBad), location: 0),
-            .init(color: TherDiaTheme.quality(.bad), location: 0.25),
-            .init(color: TherDiaTheme.quality(.fairlyBad), location: 0.5),
-            .init(color: TherDiaTheme.quality(.fairlyGood), location: 0.75),
+            .init(color: TherDiaTheme.quality(.veryBad), location: 1 / scale),
+            .init(color: TherDiaTheme.quality(.bad), location: 2 / scale),
+            .init(color: TherDiaTheme.quality(.fairlyBad), location: 3 / scale),
+            .init(color: TherDiaTheme.quality(.fairlyGood), location: 4 / scale),
+            .init(color: TherDiaTheme.quality(.good), location: 5 / scale),
             .init(color: TherDiaTheme.quality(.good), location: 1)
         ], startPoint: .bottom, endPoint: .top)
     }
@@ -102,7 +106,7 @@ struct ImpactLegend: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if series == .wellbeing {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(ImpactTrendPalette.wellbeingGradient)
+                            .fill(ImpactTrendPalette.wellbeingGradient())
                             .frame(width: 48, height: 7)
                     } else {
                         Circle().fill(ImpactTrendPalette.color(for: series))
