@@ -212,6 +212,33 @@ struct DiaryEditorView: View {
                         if draft.outing.happened {
                             TextField("Was hast du unternommen?", text: $draft.outing.activity, axis: .vertical)
                                 .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                            DatePicker("Uhrzeit der Unternehmung", selection: Binding(
+                                get: { rescueTimeDate(draft.outing.time) },
+                                set: { draft.outing.time = rescueTimeString($0) }
+                            ), displayedComponents: .hourAndMinute)
+                                .datePickerStyle(.wheel)
+                                .labelsHidden()
+                                .frame(height: 165)
+                                .clipped()
+                                .accessibilityLabel("Uhrzeit der Unternehmung auswählen")
+                            if draft.outing.time == nil {
+                                Button("Angezeigte Uhrzeit übernehmen") {
+                                    draft.outing.time = rescueTimeString(Date())
+                                }
+                                .font(.subheadline)
+                            } else {
+                                HStack {
+                                    Text("Uhrzeit: \(draft.outing.time ?? "") Uhr")
+                                        .font(.subheadline)
+                                    Spacer()
+                                    Button("Uhrzeit löschen") {
+                                        draft.outing.time = nil
+                                    }
+                                    .font(.subheadline)
+                                }
+                            }
+                            Text("Die Uhrzeit ist optional und wird erst nach Auswahl oder „Übernehmen“ gespeichert.")
+                                .font(.caption).foregroundStyle(.secondary)
                             Toggle("Einfluss auf das Wohlbefinden?", isOn: $draft.outing.affectedWellbeing)
                             if draft.outing.affectedWellbeing {
                                 WellbeingControl(value: $draft.outing.effect, label: "Einfluss der Unternehmung")
