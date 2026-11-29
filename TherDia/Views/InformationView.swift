@@ -126,6 +126,10 @@ struct InformationView: View {
             HelpLine("Wann wird geprüft?",
                      "TherDia prüft beim Öffnen und erneuten Aktivieren die über GitHub bereitgestellte TestFlight-Verfügbarkeit. Die Informationsseite zeigt links oben die installierte Versions- und Buildnummer sowie nur die zugehörigen Neuerungen. Ohne Internet oder bei Fehlern kann ein Update-Hinweis fehlen.",
                      icon: "wifi")
+            HelpLine("Aktuelles Apple-SDK",
+                     "TherDia wird nun mit Xcode 27 und dem iOS-27-SDK erstellt und geprüft. Dies entspricht der ab April 2027 geltenden Mindestvorgabe für neue TestFlight-Uploads. Die App bleibt weiterhin für unterstützte ältere iOS-Versionen verfügbar.",
+                     icon: "hammer")
+            Divider()
             Text("Ein grüner GitHub-Build-Check oder ein erfolgreicher Upload allein bedeutet noch nicht, dass die Version bereits in TestFlight installiert werden kann.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
