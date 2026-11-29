@@ -548,7 +548,7 @@ final class TherDiaTests: XCTestCase {
         XCTAssertEqual(points.first(where: { $0.date == peak })?.value, 2)
         let change = try XCTUnwrap(ImpactAnalysisData.intakeDate("14:30", on: date))
         XCTAssertEqual(points.first(where: { $0.date == change })?.value, 5)
-        let midway = try XCTUnwrap(ImpactAnalysisData.intakeDate("12:45", on: date))
+        let midway = try XCTUnwrap(ImpactAnalysisData.intakeDate("12:40", on: date))
         let halfway = try XCTUnwrap(points.first(where: { $0.date == midway })?.value)
         XCTAssertGreaterThan(halfway, 2)
         XCTAssertLessThan(halfway, 5)
