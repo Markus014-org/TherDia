@@ -1,11 +1,8 @@
 {
   "availableVersion": "1.0.0",
-  "availableBuild": "14",
+  "availableBuild": "15",
   "releaseHighlights": [
-    "Neuer Verlaufsvergleich: Wohlbefinden und wählbare Ereignisse",
-    "Zeiträume 7/14/30/90 Tage oder Datum, mehrere Linien gleichzeitig",
-    "Diagramm als PDF speichern, teilen und drucken",
-    "Buildnummer und neue TestFlight-Hinweise in Türkis",
-    "Informationen und Neuerungen je Build"
+    "Update release highlights for TestFlight build 14",
+    "Verlauf: 24h-Befindensstufen und Zeitbalken für Schule, Therapie, Begegnungen, Bildschirmzeit (#9)"
   ]
 }
