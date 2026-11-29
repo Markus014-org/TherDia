@@ -24,21 +24,21 @@ enum ImpactSeries: String, CaseIterable, Identifiable, Hashable {
     var explanation: String {
         switch self {
         case .wellbeing:
-            return "1 = extrem schlecht bis 5 = gut; Befinden nach Notmedikation ab 2 Std., nach Unternehmung zur angegebenen Uhrzeit"
+            return "Waagerechte Tagesabschnitte 0–24 Uhr, verbunden an Änderungen; Befinden nach Notmedikation ab 2 Std., nach Unternehmung zur Uhrzeit"
         case .baseMedication:
             return "Referenzmenge = 2; Dosisänderung und ausdrücklich fehlende Einnahme: Übergang über 24 Std."
         case .rescueMedication:
             return "Schematische Verlaufseinheiten: 0–90 Min. Anstieg, bis Std. 20 konstant, danach 90 Min. Abfall; Einnahmen summiert"
         case .school:
-            return "0 = keine Schule, 0,5 = Schule ohne Teilnahme, 1/1,5 = online Neben-/Hauptfach, 2/2,5 = Präsenz Neben-/Hauptfach"
+            return "Balken 08–14 Uhr: 0 = keine Schule, 0,5 = Schule ohne Teilnahme, 1/1,5 = online Neben-/Hauptfach, 2/2,5 = Präsenz Neben-/Hauptfach"
         case .therapy:
-            return "0,5 = KJP geplant, 1 = KJP besucht, 1,5 = ASS geplant, 2 = ASS besucht"
+            return "Balken: KJP 12–15 Uhr (0,5 geplant / 1 besucht); ASS 08–11 Uhr (1,5 geplant / 2 besucht)"
         case .outing:
             return "Einzelpunkt zur erfassten Uhrzeit; ältere Einträge ohne Uhrzeit am Tagesende markiert"
         case .encounters:
-            return "0 = keine Begegnung; ab 1 Person Wert 1, jede weitere Person +0,25"
+            return "Balken über 3 Stunden ab eingetragener Uhrzeit; 1 Person = 1, jede weitere +0,25; ohne Uhrzeit 12–15 Uhr (Platzhalter)"
         case .screenTime:
-            return "1 Stunde Bildschirmzeit = Wert 1"
+            return "Tagesbalken 00–24 Uhr; Höhe entspricht dem Tagesgesamtwert in Stunden (1 Stunde = 1), keine tatsächliche Nutzungsuhrzeit"
         case .aggression:
             return "0 = nein, 1 = aggressives Verhalten"
         }
@@ -68,6 +68,8 @@ struct ImpactPoint: Identifiable {
     let date: Date
     let series: ImpactSeries
     let value: Double
+    // Time interval means a rectangular event bar rather than a line point.
+    var endDate: Date? = nil
     var id: String { "\(series.rawValue)-\(date.timeIntervalSince1970)" }
 }
 
@@ -94,14 +96,20 @@ enum ImpactAnalysisData {
             for series in ImpactSeries.selectable where selected.contains(series) {
                 guard ![.wellbeing, .baseMedication, .rescueMedication].contains(series),
                       let value = metric(for: series, day: day) else { continue }
-                // Undertakings remain isolated points, now placed at the selected
-                // outing time. Legacy entries without a time stay at 23:00.
-                let fallbackHour = series == .outing ? 23 : 12
-                let fallback = calendar.date(byAdding: .hour, value: fallbackHour, to: day.date) ?? day.date
-                let at = series == .outing
-                    ? (intakeDate(day.draft.outing.time, on: day.date) ?? fallback)
-                    : fallback
-                points.append(ImpactPoint(date: at, series: series, value: value))
+                // Categories with known or requested daily windows are displayed
+                // as bars; the outing remains an isolated point.
+                let noon = calendar.date(byAdding: .hour, value: 12, to: day.date) ?? day.date
+                if series == .outing {
+                    let fallback = calendar.date(byAdding: .hour, value: 23, to: day.date) ?? day.date
+                    points.append(ImpactPoint(
+                        date: intakeDate(day.draft.outing.time, on: day.date) ?? fallback,
+                        series: series, value: value))
+                } else if let window = eventWindow(for: series, day: day) {
+                    points.append(ImpactPoint(date: window.start, series: series,
+                                              value: value, endDate: window.end))
+                } else {
+                    points.append(ImpactPoint(date: noon, series: series, value: value))
+                }
             }
         }
         if selected.contains(.baseMedication) {
@@ -116,33 +124,66 @@ enum ImpactAnalysisData {
         }
     }
 
+    /// For each documented day, use the daily value from midnight until the next
+    /// recorded wellbeing change. The final value stays horizontal until 24:00.
+    /// Swift Charts' stepStart interpolation supplies the vertical connections.
     static func wellbeingPoints(days: [PDFReportDay], from lower: Date, before upper: Date) -> [ImpactPoint] {
         var result: [ImpactPoint] = []
         for day in days {
             guard day.record.field(.wellbeing) != nil else { continue }
-            let start = day.date
-            result.append(ImpactPoint(date: start, series: .wellbeing,
-                                      value: Double(day.draft.wellbeing.score)))
+            let start = calendar.startOfDay(for: day.date)
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(daySeconds)
+            let final = tomorrow.addingTimeInterval(-1)
+            var dayPoints: [ImpactPoint] = [
+                ImpactPoint(date: start, series: .wellbeing, value: Double(day.draft.wellbeing.score))
+            ]
             for rescue in day.draft.rescueMedication.items {
                 guard let after = rescue.wellbeingAfter,
-                      let taken = intakeDate(rescue.time, on: day.date),
-                      let timestamp = calendar.date(byAdding: .hour, value: 2, to: taken),
-                      timestamp < upper, timestamp >= lower else { continue }
-                result.append(ImpactPoint(date: timestamp, series: .wellbeing, value: Double(after.score)))
+                      let taken = intakeDate(rescue.time, on: start),
+                      let at = calendar.date(byAdding: .hour, value: 2, to: taken),
+                      at >= start, at < tomorrow else { continue }
+                dayPoints.append(ImpactPoint(date: at, series: .wellbeing, value: Double(after.score)))
             }
             if day.draft.outing.happened && day.draft.outing.affectedWellbeing {
-                // Use the documented outing time. Legacy entries without time
-                // remain at 23:00, matching their previous chart placement.
-                let fallback = calendar.date(byAdding: .hour, value: 23, to: day.date) ?? day.date
-                let time = intakeDate(day.draft.outing.time, on: day.date) ?? fallback
-                result.append(ImpactPoint(date: time, series: .wellbeing,
-                                          value: Double(day.draft.outing.effect.score)))
+                let fallback = calendar.date(byAdding: .hour, value: 23, to: start) ?? start
+                let at = intakeDate(day.draft.outing.time, on: start) ?? fallback
+                dayPoints.append(ImpactPoint(date: at, series: .wellbeing,
+                                             value: Double(day.draft.outing.effect.score)))
+            }
+            // If two events share a time, the last explicitly entered value wins.
+            var byTime: [Date: ImpactPoint] = [:]
+            for point in dayPoints { byTime[point.date] = point }
+            let sorted = byTime.values.sorted { $0.date < $1.date }
+            if let last = sorted.last {
+                result += sorted
+                if final > last.date {
+                    result.append(ImpactPoint(date: final, series: .wellbeing, value: last.value))
+                }
             }
         }
-        // Keep the latest observation where multiple corrections share the same timestamp.
-        var byDate: [Date: ImpactPoint] = [:]
-        for point in result { byDate[point.date] = point }
-        return byDate.values.sorted { $0.date < $1.date }
+        return result.filter { $0.date >= lower && $0.date < upper }
+            .sorted { $0.date < $1.date }
+    }
+
+    /// The time range is a plotted interval; it does not assert that screen
+    /// activity occurred at a particular hour (only a daily total is known).
+    static func eventWindow(for series: ImpactSeries, day: PDFReportDay) -> (start: Date, end: Date)? {
+        let start = calendar.startOfDay(for: day.date)
+        func at(_ hour: Int) -> Date {
+            calendar.date(byAdding: .hour, value: hour, to: start) ?? start
+        }
+        switch series {
+        case .school:
+            return (at(8), at(14))
+        case .therapy:
+            return day.draft.therapy.kind == .kjp ? (at(12), at(15)) : (at(8), at(11))
+        case .encounters:
+            let when = intakeDate(day.draft.peopleImpact.time, on: start) ?? at(12)
+            return (when, when.addingTimeInterval(3 * 3600))
+        case .screenTime:
+            return (start, at(24))
+        default: return nil
+        }
     }
 
     static func metric(for series: ImpactSeries, day: PDFReportDay) -> Double? {
@@ -206,17 +247,34 @@ enum ImpactAnalysisData {
         // Different medications are not interchangeable. Do not equate mg and tablets.
         var total = 0.0
         for baseline in base {
-            guard let expected = amount(baseline.quantity) else { return nil }
+            let expected = amount(baseline.quantity)
             let matching = actual.filter {
                 $0.name.compare(baseline.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
             }
             guard !matching.isEmpty else { return nil }
-            var sum = 0.0
-            for item in matching {
-                guard let parsed = amount(item.quantity), parsed.1 == expected.1 else { return nil }
-                sum += parsed.0
+            if let expected {
+                var sum = 0.0
+                for item in matching {
+                    guard let parsed = amount(item.quantity), parsed.1 == expected.1 else {
+                        // A literal match is still a valid reference when units
+                        // cannot be parsed (e.g. "1/2 Tablette").
+                        guard matching.count == 1,
+                              item.quantity.trimmingCharacters(in: .whitespacesAndNewlines)
+                                == baseline.quantity.trimmingCharacters(in: .whitespacesAndNewlines)
+                        else { return nil }
+                        sum = expected.0
+                        break
+                    }
+                    sum += parsed.0
+                }
+                total += sum / expected.0
+            } else {
+                guard matching.count == 1,
+                      matching[0].quantity.trimmingCharacters(in: .whitespacesAndNewlines)
+                        == baseline.quantity.trimmingCharacters(in: .whitespacesAndNewlines)
+                else { return nil }
+                total += 1
             }
-            total += sum / expected.0
         }
         for item in actual where !base.contains(where: {
             $0.name.compare(item.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
@@ -239,8 +297,19 @@ enum ImpactAnalysisData {
             $0.record.field(.baseMedication) != nil &&
             $0.draft.baseMedication.items.contains { !$0.name.isEmpty }
         }
-        let baseline = reference.items.contains(where: { !$0.name.isEmpty })
-            ? reference.items : (earliestDose?.draft.baseMedication.items ?? [])
+        let configured = reference.items.filter { !$0.name.isEmpty }
+        let firstRecorded = earliestDose?.draft.baseMedication.items ?? []
+        let baseline: [Medication]
+        if !configured.isEmpty && data.contains(where: {
+            relativeAmount($0.draft.baseMedication.items, reference: configured) != nil &&
+            !$0.draft.baseMedication.items.isEmpty
+        }) {
+            baseline = configured
+        } else {
+            // If settings are missing or no longer comparable, use the first
+            // actual documented medication as the value-2 reference.
+            baseline = firstRecorded
+        }
         let events: [BaseTransition] = data.compactMap { day in
             let value: Double?
             if day.record.field(.baseMedication) == nil {
