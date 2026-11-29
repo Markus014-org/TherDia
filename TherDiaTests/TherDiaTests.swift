@@ -541,14 +541,79 @@ final class TherDiaTests: XCTestCase {
         let day = PDFReportDay(date: date, record: record, draft: draft)
         let end = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: date))
         let points = ImpactAnalysisData.wellbeingPoints(days: [day], from: date, before: end)
-        XCTAssertEqual(points.count, 3)
-        XCTAssertEqual(points[0].date, date)
-        XCTAssertEqual(points[0].value, 2)
-        XCTAssertEqual(Calendar.current.component(.hour, from: points[1].date), 14)
-        XCTAssertEqual(Calendar.current.component(.minute, from: points[1].date), 30)
-        XCTAssertEqual(points[1].value, 5)
-        XCTAssertEqual(points[2].date, end.addingTimeInterval(-1))
-        XCTAssertEqual(points[2].value, 5)
+        XCTAssertGreaterThan(points.count, 20)
+        XCTAssertEqual(points.first?.date, date)
+        XCTAssertEqual(points.first?.value, 2)
+        let peak = try XCTUnwrap(ImpactAnalysisData.intakeDate("11:15", on: date))
+        XCTAssertEqual(points.first(where: { $0.date == peak })?.value, 2)
+        let change = try XCTUnwrap(ImpactAnalysisData.intakeDate("14:30", on: date))
+        XCTAssertEqual(points.first(where: { $0.date == change })?.value, 5)
+        let midway = try XCTUnwrap(ImpactAnalysisData.intakeDate("12:45", on: date))
+        let halfway = try XCTUnwrap(points.first(where: { $0.date == midway })?.value)
+        XCTAssertGreaterThan(halfway, 2)
+        XCTAssertLessThan(halfway, 5)
+        XCTAssertEqual(points.last?.date, end.addingTimeInterval(-1))
+        XCTAssertEqual(points.last?.value, 5)
+    }
+
+    func testWellbeingWithoutChangesPeaksAtNoonAndStaysFlat() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.wellbeing = .fairlyGood
+        let record = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(draft.wellbeing), at: 20)
+        ])
+        let end = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: date))
+        let points = ImpactAnalysisData.wellbeingPoints(
+            days: [PDFReportDay(date: date, record: record, draft: draft)],
+            from: date, before: end)
+        let noon = try XCTUnwrap(ImpactAnalysisData.intakeDate("12:00", on: date))
+        XCTAssertTrue(points.contains { $0.date == noon && $0.value == 4 })
+        XCTAssertTrue(points.allSatisfy { abs($0.value - 4) < 0.00001 })
+    }
+
+    func testWellbeingPeakMidwayBetweenEightAndFirstChange() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.wellbeing = .bad
+        draft.outing = Outing(happened: true, activity: "Ausflug", time: "16:00",
+                              affectedWellbeing: true, effect: .good)
+        let record = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(draft.wellbeing), at: 20),
+            DiaryField.outing.rawValue: revision(try DiaryCodec.encode(draft.outing), at: 20)
+        ])
+        let end = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: date))
+        let points = ImpactAnalysisData.wellbeingPoints(
+            days: [PDFReportDay(date: date, record: record, draft: draft)],
+            from: date, before: end)
+        let midday = try XCTUnwrap(ImpactAnalysisData.intakeDate("12:00", on: date))
+        let change = try XCTUnwrap(ImpactAnalysisData.intakeDate("16:00", on: date))
+        XCTAssertEqual(points.first(where: { $0.date == midday })?.value, 2)
+        XCTAssertEqual(points.first(where: { $0.date == change })?.value, 5)
+        let between = try XCTUnwrap(ImpactAnalysisData.intakeDate("14:00", on: date))
+        let value = try XCTUnwrap(points.first(where: { $0.date == between })?.value)
+        XCTAssertGreaterThan(value, 2)
+        XCTAssertLessThan(value, 5)
+    }
+
+    func testUntimedOutingIsPlacedAtFourteenOClock() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.wellbeing = .bad
+        draft.outing = Outing(happened: true, activity: "Spaziergang",
+                              affectedWellbeing: true, effect: .good)
+        let record = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(draft.wellbeing), at: 20),
+            DiaryField.outing.rawValue: revision(try DiaryCodec.encode(draft.outing), at: 20)
+        ])
+        var db = DiaryDatabase()
+        db.days[DiaryCodec.dateKey(date)] = record
+        let expected = try XCTUnwrap(ImpactAnalysisData.intakeDate("14:00", on: date))
+        let points = ImpactAnalysisData.points(database: db, from: date,
+                                               through: date, selected: [.outing])
+        XCTAssertEqual(points.first(where: { $0.series == .outing })?.date, expected)
+        XCTAssertEqual(points.first(where: {
+            $0.series == .wellbeing && $0.date == expected })?.value, 5)
     }
 
     func testBaseMedicationReferenceDisplaysWithNonNumericButIdenticalAmount() throws {
