@@ -459,6 +459,7 @@ final class TherDiaTests: XCTestCase {
         XCTAssertNil(legacy.time)
 
         var draft = DayDraft()
+        draft.baseMedication.items.removeAll()
         draft.people = ["Anna", "Ben"]
         draft.peopleImpact.time = "15:30"
         XCTAssertNil(draft.validationError)
