@@ -542,6 +542,7 @@ final class TherDiaTests: XCTestCase {
         XCTAssertEqual(legacy.activity, "Spaziergang")
 
         var draft = DayDraft()
+        draft.baseMedication.items.removeAll()
         draft.outing = legacy
         draft.outing.time = "15:45"
         XCTAssertNil(draft.validationError)
