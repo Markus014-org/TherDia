@@ -159,7 +159,7 @@ struct InformationView: View {
                      icon: "person.crop.rectangle")
             Divider()
             HelpLine("Unternehmungen",
-                     "Notiere eine Aktivität. Falls sie das Wohlbefinden beeinflusst hat, wähle die Bewertung über den farbigen Schieberegler und ergänze bei Bedarf einen Text.",
+                     "Notiere eine Aktivität und wähle optional eine Uhrzeit über den iOS-Wheel-Picker. Erst bei Auswahl oder Übernahme wird die Uhrzeit gespeichert; sie kann auch wieder gelöscht werden. Falls die Unternehmung das Wohlbefinden beeinflusst hat, wähle die Bewertung über den farbigen Schieberegler und ergänze bei Bedarf einen Text.",
                      icon: "figure.walk")
             Divider()
             HelpLine("Begegnungen",
@@ -239,7 +239,7 @@ struct InformationView: View {
                      icon: "chart.xyaxis.line")
             Divider()
             HelpLine("Farbiger Befindensverlauf",
-                     "Der dickere Befindensverlauf verwendet die bekannten Qualitätsfarben von extrem schlecht (dunkelrot) bis gut (grün) und weiche Farbübergänge. Zwei Stunden nach einer zeitlich erfassten Notmedikation wird ein angegebenes Wohlbefinden danach in der Kurve berücksichtigt. Ein angegebenes Befinden nach Unternehmung wird mangels Uhrzeit nur schematisch am Tagesende eingeordnet.",
+                     "Der dickere Befindensverlauf verwendet die bekannten Qualitätsfarben von extrem schlecht (dunkelrot) bis gut (grün) und weiche Farbübergänge. Zwei Stunden nach einer zeitlich erfassten Notmedikation wird ein angegebenes Wohlbefinden danach in der Kurve berücksichtigt. Ein angegebenes Befinden nach Unternehmung wird zum gewählten Zeitpunkt eingeordnet; bei alten Einträgen ohne Uhrzeit bleibt die Darstellung am Tagesende.",
                      icon: "heart.fill")
             Divider()
             HelpLine("Schematischer Verlauf der Basismedikation",
@@ -255,7 +255,7 @@ struct InformationView: View {
                      icon: "graduationcap")
             Divider()
             HelpLine("Unternehmungen, Begegnungen, Bildschirmzeit",
-                     "Unternehmungen werden ausschließlich durch einen gut erkennbaren Punkt angezeigt. Begegnungen: keine 0, eine Person 1 und jede weitere Person +0,25. Bildschirmzeit: eine Stunde = Wert 1. Aggressives Verhalten bleibt mit 0 = Nein, 1 = Ja codiert.",
+                     "Unternehmungen werden ausschließlich durch einen gut erkennbaren Punkt zur erfassten Uhrzeit angezeigt; ältere Einträge ohne Uhrzeit erscheinen weiterhin am Tagesende. Begegnungen: keine 0, eine Person 1 und jede weitere Person +0,25. Bildschirmzeit: eine Stunde = Wert 1. Aggressives Verhalten bleibt mit 0 = Nein, 1 = Ja codiert.",
                      icon: "person.2")
             Divider()
             HelpLine("Diagramm-PDF und Einordnung",
