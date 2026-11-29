@@ -4,6 +4,8 @@ import PDFKit
 /// An analysis independent of the normal report filters.
 struct ImpactAnalysisView: View {
     let database: DiaryDatabase
+    let defaultBase: MedicationList
+    let defaultRescue: Medication
     @State private var period: ImpactTrendPeriod = .last30
     @State private var from = Calendar.current.date(byAdding: .day, value: -29, to: .now) ?? .now
     @State private var until = Date()
@@ -21,7 +23,8 @@ struct ImpactAnalysisView: View {
     }
     private var points: [ImpactPoint] {
         guard validDates else { return [] }
-        return ImpactAnalysisData.points(database: database, from: start, through: end, selected: selected)
+        return ImpactAnalysisData.points(database: database, from: start, through: end,
+            selected: selected, defaultBase: defaultBase, defaultRescue: defaultRescue)
     }
     private var documentedDays: Int {
         guard validDates else { return 0 }
@@ -91,9 +94,10 @@ struct ImpactAnalysisView: View {
                                 .frame(width: max(340, CGFloat(max(7, documentedDays)) * 12))
                         }
                         ImpactLegend(selected: selected)
-                        Text("Die Werte der einzelnen Ereignisse sind unterschiedlich codiert. "
-                             + "Gleichzeitige Veränderungen zeigen zeitliche Zusammenhänge, "
-                             + "beweisen aber keine Ursache oder medizinische Wirkung.")
+                        Text("Medikamentenkurven sind schematische Rechenmodelle, keine medizinisch belegten Wirkverläufe. "
+                             + "Ohne Einnahmeuhrzeit kann keine Notmedikationskurve berechnet werden. "
+                             + "Für unterschiedliche Medikamente ist keine klinische Wirkstärke vergleichbar. "
+                             + "Unternehmungen haben derzeit keine Uhrzeit und werden am Tagesende markiert.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

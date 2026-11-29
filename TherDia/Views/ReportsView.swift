@@ -350,7 +350,8 @@ struct ReportsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showImpactAnalysis) {
                 NavigationStack {
-                    ImpactAnalysisView(database: model.database)
+                    ImpactAnalysisView(database: model.database,
+                        defaultBase: model.defaultBase, defaultRescue: model.defaultRescue)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Schließen") { showImpactAnalysis = false }

@@ -94,9 +94,9 @@ enum ImpactTrendPDFBuilder {
                          width: colWidth - 14, size: 7.5, color: muted)
                 maxY = max(maxY, lineY + 40)
             }
-            _ = draw("Linien verbinden dokumentierte Tage. Fehlende Angaben werden nicht als 0 gewertet. "
-                     + "Die Ereignis-Skalen beschreiben Art/Häufigkeit, keine Ursache-Wirkung-Beziehung "
-                     + "und keine Bewertung des Wohlbefindens. Nicht verschlüsseltes PDF.",
+            _ = draw("Medikamentenkurven sind vereinfachte Rechenmodelle, keine klinisch belegten "
+                     + "Wirkprofile. Für nicht vergleichbare Präparate ist 1 nur schematisch. "
+                     + "Zeitliche Übereinstimmung beweist keine Ursache. PDF nicht verschlüsselt.",
                      x: margin, y: min(maxY + 2, page.height - 35), width: usable,
                      size: 8, color: muted)
         }

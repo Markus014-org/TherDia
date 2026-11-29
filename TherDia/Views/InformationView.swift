@@ -126,6 +126,10 @@ struct InformationView: View {
             HelpLine("Wann wird geprüft?",
                      "TherDia prüft beim Öffnen und erneuten Aktivieren die über GitHub bereitgestellte TestFlight-Verfügbarkeit. Die Informationsseite zeigt links oben die installierte Versions- und Buildnummer sowie nur die zugehörigen Neuerungen. Ohne Internet oder bei Fehlern kann ein Update-Hinweis fehlen.",
                      icon: "wifi")
+            HelpLine("Aktuelles Apple-SDK",
+                     "TherDia wird nun mit Xcode 27 und dem iOS-27-SDK erstellt und geprüft. Dies entspricht der ab April 2027 geltenden Mindestvorgabe für neue TestFlight-Uploads. Die App bleibt weiterhin für unterstützte ältere iOS-Versionen verfügbar.",
+                     icon: "hammer")
+            Divider()
             Text("Ein grüner GitHub-Build-Check oder ein erfolgreicher Upload allein bedeutet noch nicht, dass die Version bereits in TestFlight installiert werden kann.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -231,19 +235,31 @@ struct InformationView: View {
     private var impactGuide: some View {
         SectionCard("Neue Auswertung · Ereignisse und Wohlbefinden") {
             HelpLine("Separater Verlaufsvergleich",
-                     "Öffne unter Berichte den Verlaufsvergleich. Dort wählst du unabhängig von den übrigen Berichtsfiltern die letzten 7, 14, 30 oder 90 Tage oder einen eigenen Datumsbereich.",
+                     "Öffne unter Berichte den Verlaufsvergleich. Der Zeitraum kann unabhängig von anderen Filtern als 7, 14, 30, 90 Tage oder als eigenes Datum gewählt werden. Mehrere Ereignisse können gleichzeitig sichtbar sein.",
                      icon: "chart.xyaxis.line")
             Divider()
-            HelpLine("Ereignisse kombinieren",
-                     "Das Tagesbefinden (1 = extrem schlecht bis 5 = gut) bleibt als Vergleichslinie sichtbar. Du kannst Basismedikation, Notmedikation, Schulteilnahme, Therapie, Unternehmungen, Begegnungen, Bildschirmzeit und aggressives Verhalten gleichzeitig auswählen. Die Legende erklärt die jeweiligen Kennwerte.",
-                     icon: "checklist")
+            HelpLine("Farbiger Befindensverlauf",
+                     "Der dickere Befindensverlauf verwendet die bekannten Qualitätsfarben von extrem schlecht (dunkelrot) bis gut (grün) und weiche Farbübergänge. Zwei Stunden nach einer zeitlich erfassten Notmedikation wird ein angegebenes Wohlbefinden danach in der Kurve berücksichtigt. Ein angegebenes Befinden nach Unternehmung wird mangels Uhrzeit nur schematisch am Tagesende eingeordnet.",
+                     icon: "heart.fill")
             Divider()
-            HelpLine("Kennwerte richtig lesen",
-                     "Online-Schule wird mit 1, Präsenz mit 2 dargestellt; KJP mit 1, ASS mit 2. Medikamentenzahlen und Begegnungen sind Anzahlen. Bildschirmzeit wird für die gemeinsame Darstellung von 0 bis 24 Stunden auf 0 bis 5 skaliert. Ereignisse und Befinden sind unterschiedliche Messgrößen. Eine Gleichzeitigkeit belegt keine Ursache oder medizinische Wirkung.",
-                     icon: "info.circle")
+            HelpLine("Schematischer Verlauf der Basismedikation",
+                     "Die Referenzmenge aus den Einstellungen steht für den Wert 2. Halbierung oder Steigerung verändert den Wert proportional bei identischen Medikamenten und Einheiten. Änderungen und Tage ohne eingetragenes Basismedikament werden nach dem betreffenden Tag über 24 Stunden linear angenähert. Fehlende Kalendertage werden nicht automatisch als ausgelassene Medikation gewertet.",
+                     icon: "pills")
             Divider()
-            HelpLine("Diagramm-PDF",
-                     "Den Graphen kannst du mit Zeitraum, optionalem Patientennamen und einer verständlichen Legende als PDF erstellen, anzeigen, speichern, versenden oder über das iOS-Teilen-Menü drucken. Das exportierte PDF ist nicht verschlüsselt.",
+            HelpLine("Schematische Kurve der Notmedikation",
+                     "Einnahmen mit Uhrzeit steigen nach einem vereinfachten Rechenmodell innerhalb von 90 Minuten von 0 bis zur normierten Höhe an, bleiben bis 20 Stunden nach Einnahme konstant und fallen anschließend innerhalb 90 Minuten auf 0. Die Kurven mehrerer Einnahmen addieren sich. Die Standardmenge des in Einstellungen hinterlegten Medikaments erhält den Normwert 1. Andere Medikamente haben keine vergleichbare medizinische Wirkungseinheit; ihre Kurven sind nur schematisch. Ohne Einnahmeuhrzeit wird keine zeitliche Wirkungskurve erzeugt.",
+                     icon: "cross.vial")
+            Divider()
+            HelpLine("Schule und Therapie",
+                     "Schule: keine Schule 0, Schultag ohne Teilnahme 0,5, online Nebenfach 1, online Hauptfach 1,5, Präsenz Nebenfach 2, Präsenz Hauptfach oder kombiniert 2,5. Therapie: KJP geplant 0,5, KJP besucht 1, ASS geplant 1,5, ASS besucht 2.",
+                     icon: "graduationcap")
+            Divider()
+            HelpLine("Unternehmungen, Begegnungen, Bildschirmzeit",
+                     "Unternehmungen werden ausschließlich durch einen gut erkennbaren Punkt angezeigt. Begegnungen: keine 0, eine Person 1 und jede weitere Person +0,25. Bildschirmzeit: eine Stunde = Wert 1. Aggressives Verhalten bleibt mit 0 = Nein, 1 = Ja codiert.",
+                     icon: "person.2")
+            Divider()
+            HelpLine("Diagramm-PDF und Einordnung",
+                     "Der Graph kann mit Zeitraum, optionalem Patientennamen und einer Legende als PDF erstellt, gespeichert, geteilt oder gedruckt werden. Der Export ist nicht verschlüsselt. Medikamentenkurven sind illustrative Modelle, keine individuellen Wirkstoffspiegel und keine Grundlage für Behandlungsentscheidungen. Die zeitliche Überlagerung mit dem Befinden beweist keine ursächliche Wirkung.",
                      icon: "square.and.arrow.up")
         }
     }

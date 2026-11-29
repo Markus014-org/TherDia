@@ -380,12 +380,12 @@ final class TherDiaTests: XCTestCase {
             DiaryField.therapy.rawValue: revision(try DiaryCodec.encode(draft.therapy), at: 20)
         ])
         var day = PDFReportDay(date: date, record: record, draft: draft)
-        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day), 1)
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day), 1.5)
         XCTAssertEqual(ImpactAnalysisData.metric(for: .therapy, day: day), 1)
         draft.school.inPerson = true
         draft.therapy.kind = .ass
         day = PDFReportDay(date: date, record: record, draft: draft)
-        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day), 2)
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day), 2.5)
         XCTAssertEqual(ImpactAnalysisData.metric(for: .therapy, day: day), 2)
     }
 
@@ -401,6 +401,151 @@ final class TherDiaTests: XCTestCase {
         ])
         let day = PDFReportDay(date: date, record: record, draft: draft)
         XCTAssertEqual(ImpactAnalysisData.metric(for: .rescueMedication, day: day), 2)
+    }
+
+    func testImpactSchoolAndTherapyEncodingsAllVariants() throws {
+        var draft = DayDraft()
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        let fields = DayRecord(fields: [
+            DiaryField.school.rawValue: revision("{}", at: 20),
+            DiaryField.therapy.rawValue: revision("{}", at: 20)
+        ])
+        func day() -> PDFReportDay { PDFReportDay(date: date, record: fields, draft: draft) }
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day()), 0)
+        draft.school.hasSchool = true
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day()), 0.5)
+        draft.school.attended = true
+        draft.school.online = true
+        draft.school.subjects = .others
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day()), 1)
+        draft.school.subjects = .main
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day()), 1.5)
+        draft.school.inPerson = true
+        draft.school.subjects = .others
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day()), 2)
+        draft.school.subjects = .mainAndOthers
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .school, day: day()), 2.5)
+
+        XCTAssertNil(ImpactAnalysisData.metric(for: .therapy, day: day()))
+        draft.therapy.scheduled = true
+        draft.therapy.kind = .kjp
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .therapy, day: day()), 0.5)
+        draft.therapy.participated = true
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .therapy, day: day()), 1)
+        draft.therapy.kind = .ass
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .therapy, day: day()), 2)
+        draft.therapy.participated = false
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .therapy, day: day()), 1.5)
+    }
+
+    func testImpactPeopleAndHours() throws {
+        var draft = DayDraft()
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        let record = DayRecord(fields: [
+            DiaryField.people.rawValue: revision("[]", at: 20),
+            DiaryField.screenTime.rawValue: revision("{}", at: 20)
+        ])
+        func day() -> PDFReportDay { PDFReportDay(date: date, record: record, draft: draft) }
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .encounters, day: day()), 0)
+        draft.people = ["A", "B", "C"]
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .encounters, day: day()), 1.5)
+        draft.screenTime.halfHours = 5
+        XCTAssertEqual(ImpactAnalysisData.metric(for: .screenTime, day: day()), 2.5)
+    }
+
+    func testImpactRescueTimeProfileAndOverlappingEffects() throws {
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: -1), 0)
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 0), 0)
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 0.75), 0.5, accuracy: 0.001)
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 1.5), 1)
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 20), 1)
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 20.75), 0.5, accuracy: 0.001)
+        XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 21.5), 0)
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        let standard = Medication(name: "Notfall", quantity: "10 mg")
+        let list = RescueMedicationList(items: [
+            RescueMedication(used: true, medication: standard, time: "08:00"),
+            RescueMedication(used: true, medication: standard, time: "09:00")
+        ])
+        let record = DayRecord(fields: [
+            DiaryField.rescueMedication.rawValue: revision(try DiaryCodec.encode(list), at: 20)
+        ])
+        let day = PDFReportDay(date: date, record: record, draft: record.draft())
+        let lower = date
+        let upper = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 2, to: date))
+        let points = ImpactAnalysisData.rescuePoints(days: [day], reference: standard,
+                                                     from: lower, before: upper)
+        let time = try XCTUnwrap(ImpactAnalysisData.intakeDate("09:30", on: date))
+        XCTAssertEqual(points.first(where: { $0.date == time })?.value ?? -1, 1 + (0.5 / 1.5), accuracy: 0.001)
+    }
+
+    func testImpactBaseDoseReferenceAndUnknownUnits() {
+        let baseline = [Medication(name: "A", quantity: "10 mg")]
+        XCTAssertEqual(ImpactAnalysisData.relativeAmount(
+            [Medication(name: "A", quantity: "5 mg")], reference: baseline), 1)
+        XCTAssertEqual(ImpactAnalysisData.relativeAmount(
+            [Medication(name: "A", quantity: "20 mg")], reference: baseline), 4)
+        XCTAssertEqual(ImpactAnalysisData.relativeAmount([], reference: baseline), 0)
+        XCTAssertNil(ImpactAnalysisData.relativeAmount(
+            [Medication(name: "B", quantity: "10 mg")], reference: baseline))
+        XCTAssertNil(ImpactAnalysisData.relativeAmount(
+            [Medication(name: "A", quantity: "5 ml")], reference: baseline))
+    }
+
+    func testBaseMedicationHalfDoseThenMissingDayDecaysOverFollowingDay() throws {
+        let start = try XCTUnwrap(DiaryCodec.date(from: "2026-11-25"))
+        let second = try XCTUnwrap(DiaryCodec.date(from: "2026-11-26"))
+        let third = try XCTUnwrap(DiaryCodec.date(from: "2026-11-27"))
+        let fourth = try XCTUnwrap(DiaryCodec.date(from: "2026-11-28"))
+        let fifth = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        let ref = MedicationList(items: [Medication(name: "Basis", quantity: "10 mg")])
+        func day(_ date: Date, amount: String?) throws -> PDFReportDay {
+            let record: DayRecord
+            if let amount {
+                let med = MedicationList(items: [Medication(name: "Basis", quantity: amount)])
+                record = DayRecord(fields: [
+                    DiaryField.baseMedication.rawValue: revision(try DiaryCodec.encode(med), at: 20)
+                ])
+            } else {
+                // A diary day exists, but base medication was not recorded.
+                record = DayRecord(fields: [
+                    DiaryField.wellbeing.rawValue: revision("0", at: 20)
+                ])
+            }
+            return PDFReportDay(date: date, record: record, draft: record.draft())
+        }
+        let days = [try day(start, amount: "10 mg"), try day(second, amount: "5 mg"),
+                    try day(third, amount: nil)]
+        let upper = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: fifth))
+        let points = ImpactAnalysisData.basePoints(days: days, reference: ref,
+                                                   from: start, before: upper)
+        XCTAssertEqual(points.first(where: { $0.date == third })?.value, 2)
+        XCTAssertEqual(points.first(where: { $0.date == fourth })?.value, 1)
+        XCTAssertEqual(points.first(where: { $0.date == fifth })?.value, 0)
+    }
+
+    func testImpactWellbeingReplacementAtTwoHoursAndOutingMarker() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.wellbeing = .bad
+        draft.rescueMedication = RescueMedicationList(items: [
+            RescueMedication(used: true, medication: Medication(name: "A", quantity: "5 mg"),
+                             time: "08:00", wellbeingAfter: .good)
+        ])
+        draft.outing = Outing(happened: true, activity: "Spaziergang",
+                             affectedWellbeing: true, effect: .fairlyGood)
+        let record = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(draft.wellbeing), at: 20),
+            DiaryField.rescueMedication.rawValue: revision(try DiaryCodec.encode(draft.rescueMedication), at: 20),
+            DiaryField.outing.rawValue: revision(try DiaryCodec.encode(draft.outing), at: 20)
+        ])
+        let day = PDFReportDay(date: date, record: record, draft: draft)
+        let points = ImpactAnalysisData.wellbeingPoints(days: [day], from: date,
+            before: Calendar.current.date(byAdding: .day, value: 1, to: date)!)
+        let after = ImpactAnalysisData.intakeDate("10:00", on: date)!
+        XCTAssertEqual(points.first(where: { $0.date == date })?.value, 2)
+        XCTAssertEqual(points.first(where: { $0.date == after })?.value, 5)
+        XCTAssertEqual(points.last?.value, 4)
     }
 
     func testTestFlightVersionComparisonForSameMarketingVersion() {
