@@ -296,8 +296,10 @@ struct DayDraft: Equatable {
     }
 
     var validationError: String? {
-        if baseMedication.items.isEmpty || baseMedication.items.contains(where: { $0.name.isEmpty || $0.quantity.isEmpty }) {
-            return "Bitte mindestens ein Basis-Medikament mit Art und Menge angeben."
+        // An explicitly empty list records no base medication for this day.
+        // Partial items still require a complete name and quantity.
+        if baseMedication.items.contains(where: { $0.name.isEmpty || $0.quantity.isEmpty }) {
+            return "Bitte bei eingetragener Basismedikation Art und Menge vollständig angeben."
         }
         if school.hasSchool && school.attended && !school.online && !school.inPerson {
             return "Bitte bei einem Schultag mindestens Online oder Präsenz auswählen."
