@@ -163,7 +163,7 @@ struct InformationView: View {
                      icon: "figure.walk")
             Divider()
             HelpLine("Begegnungen",
-                     "Erfasse Personen außerhalb der Familie mit je einem eigenen Namensfeld. Du kannst später nach Namen filtern. Der Einfluss auf das Wohlbefinden lässt sich ebenfalls per Schieberegler und optionalem Text dokumentieren.",
+                     "Erfasse Personen außerhalb der Familie mit je einem eigenen Namensfeld. Die optionale Uhrzeit der Begegnung wählst du über den iOS-Wheel-Picker. Im Verlaufsvergleich erscheint ab dieser Uhrzeit ein dreistündiger Balken. Ältere Einträge ohne Uhrzeit werden ersatzweise von 12 bis 15 Uhr gezeigt. Der Einfluss auf das Wohlbefinden lässt sich weiterhin per Schieberegler und optionalem Text dokumentieren.",
                      icon: "person.2")
             Divider()
             HelpLine("Bildschirmzeit",
@@ -239,11 +239,11 @@ struct InformationView: View {
                      icon: "chart.xyaxis.line")
             Divider()
             HelpLine("Farbiger Befindensverlauf",
-                     "Der dickere Befindensverlauf verwendet die bekannten Qualitätsfarben von extrem schlecht (dunkelrot) bis gut (grün) und weiche Farbübergänge. Zwei Stunden nach einer zeitlich erfassten Notmedikation wird ein angegebenes Wohlbefinden danach in der Kurve berücksichtigt. Ein angegebenes Befinden nach Unternehmung wird zum gewählten Zeitpunkt eingeordnet; bei alten Einträgen ohne Uhrzeit bleibt die Darstellung am Tagesende.",
+                     "Das Befinden wird an jedem dokumentierten Tag als waagerechte Linie von 00:00 bis 24:00 Uhr angezeigt. An Änderungszeitpunkten verbindet ein senkrechter Übergang die Werte. Die dickere Linie nutzt die bekannten Qualitätsfarben mit weichen Farbverläufen. Zwei Stunden nach erfasster Notmedikation wird das Befinden danach berücksichtigt. Bei Unternehmungen zählt die erfasste Uhrzeit, bei alten Einträgen ohne Uhrzeit 23 Uhr.",
                      icon: "heart.fill")
             Divider()
             HelpLine("Schematischer Verlauf der Basismedikation",
-                     "Die Referenzmenge aus den Einstellungen steht für den Wert 2. Halbierung oder Steigerung verändert den Wert proportional bei identischen Medikamenten und Einheiten. Änderungen und Tage ohne eingetragenes Basismedikament werden nach dem betreffenden Tag über 24 Stunden linear angenähert. Fehlende Kalendertage werden nicht automatisch als ausgelassene Medikation gewertet.",
+                     "Die Referenzmenge steht für Wert 2; bei fehlender oder nicht vergleichbarer Voreinstellung wird die erste eindeutig erfasste Einnahme als Referenz genommen. Identische, nicht numerisch auswertbare Mengen können ebenfalls als Referenz angezeigt werden. Vergleichbare Dosisänderungen und bewusst fehlende Einnahmen werden nach dem betreffenden Tag über 24 Stunden linear angenähert. Unbekannte Mengen werden nicht als vergleichbare Dosis gewertet; fehlende Kalendertage nicht automatisch als ausgelassene Einnahme.",
                      icon: "pills")
             Divider()
             HelpLine("Schematische Kurve der Notmedikation",
@@ -251,11 +251,11 @@ struct InformationView: View {
                      icon: "cross.vial")
             Divider()
             HelpLine("Schule und Therapie",
-                     "Schule: keine Schule 0, Schultag ohne Teilnahme 0,5, online Nebenfach 1, online Hauptfach 1,5, Präsenz Nebenfach 2, Präsenz Hauptfach oder kombiniert 2,5. Therapie: KJP geplant 0,5, KJP besucht 1, ASS geplant 1,5, ASS besucht 2.",
+                     "Schule wird als Balken von 08:00 bis 14:00 Uhr dargestellt: keine Schule 0, Schultag ohne Teilnahme 0,5, online Nebenfach 1, online Hauptfach 1,5, Präsenz Nebenfach 2, Präsenz Hauptfach/kombiniert 2,5. Therapie als Balken: KJP 12:00–15:00 Uhr (geplant 0,5, besucht 1); ASS 08:00–11:00 Uhr (geplant 1,5, besucht 2). Die Zeiten sind fest vorgegebene Darstellungsfenster, keine erfassten tatsächlichen Therapiezeiten.",
                      icon: "graduationcap")
             Divider()
             HelpLine("Unternehmungen, Begegnungen, Bildschirmzeit",
-                     "Unternehmungen werden ausschließlich durch einen gut erkennbaren Punkt zur erfassten Uhrzeit angezeigt; ältere Einträge ohne Uhrzeit erscheinen weiterhin am Tagesende. Begegnungen: keine 0, eine Person 1 und jede weitere Person +0,25. Bildschirmzeit: eine Stunde = Wert 1. Aggressives Verhalten bleibt mit 0 = Nein, 1 = Ja codiert.",
+                     "Unternehmungen erscheinen als Einzelpunkte zur erfassten Uhrzeit (ohne Uhrzeit um 23 Uhr). Begegnungen werden als dreistündige Balken ab erfasster Uhrzeit dargestellt; eine Person = 1, jede weitere +0,25 (ohne Uhrzeit ersatzweise 12–15 Uhr). Bildschirmzeit wird als Tagesbalken von 00 bis 24 Uhr gezeigt; dessen Höhe entspricht der gesamten Bildschirmzeit in Stunden, nicht der tatsächlichen Nutzungszeit. Aggressives Verhalten bleibt 0 = Nein, 1 = Ja.",
                      icon: "person.2")
             Divider()
             HelpLine("Diagramm-PDF und Einordnung",

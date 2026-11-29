@@ -269,6 +269,31 @@ struct DiaryEditorView: View {
                             Button { draft.people.append("") } label: {
                                 Label("Weiteren Namen hinzufügen", systemImage: "plus.circle")
                             }
+                            DatePicker("Uhrzeit der Begegnung", selection: Binding(
+                                get: { rescueTimeDate(draft.peopleImpact.time) },
+                                set: { draft.peopleImpact.time = rescueTimeString($0) }
+                            ), displayedComponents: .hourAndMinute)
+                                .datePickerStyle(.wheel)
+                                .labelsHidden()
+                                .frame(height: 165)
+                                .clipped()
+                                .accessibilityLabel("Uhrzeit der Begegnung auswählen")
+                            if draft.peopleImpact.time == nil {
+                                Button("Angezeigte Uhrzeit übernehmen") {
+                                    draft.peopleImpact.time = rescueTimeString(Date())
+                                }
+                                .font(.subheadline)
+                            } else {
+                                HStack {
+                                    Text("Uhrzeit: \(draft.peopleImpact.time ?? "") Uhr")
+                                        .font(.subheadline)
+                                    Spacer()
+                                    Button("Uhrzeit löschen") { draft.peopleImpact.time = nil }
+                                        .font(.subheadline)
+                                }
+                            }
+                            Text("Optionale Uhrzeit. Der Vergleich zeigt Begegnungen ab diesem Zeitpunkt für drei Stunden.")
+                                .font(.caption).foregroundStyle(.secondary)
                             Toggle("Einfluss auf das Wohlbefinden?", isOn: $draft.peopleImpact.affectedWellbeing)
                             if draft.peopleImpact.affectedWellbeing {
                                 WellbeingControl(value: $draft.peopleImpact.effect, label: "Einfluss der Begegnungen")

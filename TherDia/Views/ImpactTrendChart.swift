@@ -16,7 +16,10 @@ struct ImpactTrendChart: View {
 
     private var wellbeing: [ImpactPoint] { points.filter { $0.series == .wellbeing } }
     private var events: [ImpactPoint] {
-        points.filter { $0.series != .wellbeing && $0.series != .outing }
+        points.filter { $0.series != .wellbeing && $0.series != .outing && $0.endDate == nil }
+    }
+    private var bars: [ImpactPoint] {
+        points.filter { $0.endDate != nil && $0.value > 0 }
     }
     private var outings: [ImpactPoint] { points.filter { $0.series == .outing } }
 
@@ -28,7 +31,7 @@ struct ImpactTrendChart: View {
                     y: .value("Befinden", point.value),
                     series: .value("Reihe", "Tagesbefinden")
                 )
-                .interpolationMethod(.linear)
+                .interpolationMethod(.stepStart)
                 .foregroundStyle(ImpactTrendPalette.wellbeingGradient(maximum: maximum))
                 .lineStyle(StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
             }
@@ -41,6 +44,18 @@ struct ImpactTrendChart: View {
                 .interpolationMethod(.linear)
                 .foregroundStyle(by: .value("Ereignis", point.series.title))
                 .lineStyle(StrokeStyle(lineWidth: 1.8))
+            }
+            ForEach(bars) { point in
+                if let end = point.endDate {
+                    RectangleMark(
+                        xStart: .value("Von", point.date),
+                        xEnd: .value("Bis", end),
+                        yStart: .value("Basis", 0.0),
+                        yEnd: .value("Kennwert", point.value)
+                    )
+                    .foregroundStyle(by: .value("Ereignis", point.series.title))
+                    .opacity(0.52)
+                }
             }
             ForEach(outings) { point in
                 PointMark(x: .value("Tag", point.date),

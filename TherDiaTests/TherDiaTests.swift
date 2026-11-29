@@ -453,6 +453,121 @@ final class TherDiaTests: XCTestCase {
         XCTAssertEqual(ImpactAnalysisData.metric(for: .screenTime, day: day()), 2.5)
     }
 
+    func testEncounterClockTimePersistsAndLegacyEntriesStillDecode() throws {
+        let oldJSON = #"{"affectedWellbeing":true,"effect":0,"notes":"Gut"}"#
+        let legacy = try XCTUnwrap(DiaryCodec.decode(PeopleImpact.self, oldJSON))
+        XCTAssertNil(legacy.time)
+
+        var draft = DayDraft()
+        draft.baseMedication.items.removeAll()
+        draft.people = ["Anna", "Ben"]
+        draft.peopleImpact.time = "15:30"
+        XCTAssertNil(draft.validationError)
+        let fields = try draft.serializedFields()
+        XCTAssertEqual(
+            DiaryCodec.decode(PeopleImpact.self, fields[.peopleImpact])?.time, "15:30")
+        draft.peopleImpact.time = "32:99"
+        XCTAssertNotNil(draft.validationError)
+        draft.peopleImpact.time = "   "
+        draft.normalize()
+        XCTAssertNil(draft.peopleImpact.time)
+        draft.people.removeAll()
+        draft.peopleImpact.time = "11:00"
+        draft.normalize()
+        XCTAssertNil(draft.peopleImpact.time)
+    }
+
+    func testSchoolTherapyEncounterAndScreenTimeIntervalBars() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.school.hasSchool = true
+        draft.school.attended = true
+        draft.school.inPerson = true
+        draft.therapy.scheduled = true
+        draft.therapy.kind = .kjp
+        draft.therapy.participated = true
+        draft.people = ["Anna", "Ben"]
+        draft.peopleImpact.time = "16:30"
+        draft.screenTime.halfHours = 5
+        let record = DayRecord(fields: [
+            DiaryField.school.rawValue: revision(try DiaryCodec.encode(draft.school), at: 20),
+            DiaryField.therapy.rawValue: revision(try DiaryCodec.encode(draft.therapy), at: 20),
+            DiaryField.people.rawValue: revision(try DiaryCodec.encode(draft.people), at: 20),
+            DiaryField.peopleImpact.rawValue: revision(try DiaryCodec.encode(draft.peopleImpact), at: 20),
+            DiaryField.screenTime.rawValue: revision(try DiaryCodec.encode(draft.screenTime), at: 20)
+        ])
+        var db = DiaryDatabase()
+        db.days[DiaryCodec.dateKey(date)] = record
+        let selected: Set<ImpactSeries> = [.school, .therapy, .encounters, .screenTime]
+        let points = ImpactAnalysisData.points(database: db, from: date, through: date, selected: selected)
+        func bar(_ series: ImpactSeries) throws -> ImpactPoint {
+            try XCTUnwrap(points.first(where: { $0.series == series }))
+        }
+        let school = try bar(.school)
+        XCTAssertEqual(Calendar.current.component(.hour, from: school.date), 8)
+        XCTAssertEqual(Calendar.current.component(.hour, from: try XCTUnwrap(school.endDate)), 14)
+        XCTAssertEqual(school.value, 2.5)
+        let kjp = try bar(.therapy)
+        XCTAssertEqual(Calendar.current.component(.hour, from: kjp.date), 12)
+        XCTAssertEqual(Calendar.current.component(.hour, from: try XCTUnwrap(kjp.endDate)), 15)
+        XCTAssertEqual(kjp.value, 1)
+        let encounter = try bar(.encounters)
+        XCTAssertEqual(Calendar.current.component(.hour, from: encounter.date), 16)
+        XCTAssertEqual(Calendar.current.component(.minute, from: encounter.date), 30)
+        XCTAssertEqual(try XCTUnwrap(encounter.endDate).timeIntervalSince(encounter.date), 10800)
+        XCTAssertEqual(encounter.value, 1.25)
+        let screen = try bar(.screenTime)
+        XCTAssertEqual(screen.value, 2.5)
+        XCTAssertEqual(Calendar.current.component(.hour, from: screen.date), 0)
+        XCTAssertEqual(try XCTUnwrap(screen.endDate).timeIntervalSince(screen.date), 86400)
+
+        draft.therapy.kind = .ass
+        let assDay = PDFReportDay(date: date, record: record, draft: draft)
+        let ass = try XCTUnwrap(ImpactAnalysisData.eventWindow(for: .therapy, day: assDay))
+        XCTAssertEqual(Calendar.current.component(.hour, from: ass.start), 8)
+        XCTAssertEqual(Calendar.current.component(.hour, from: ass.end), 11)
+    }
+
+    func testWellbeingRemainsConstantUntilChangeAndFillsWholeDay() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.wellbeing = .bad
+        draft.outing = Outing(happened: true, activity: "Ausflug", time: "14:30",
+                              affectedWellbeing: true, effect: .good)
+        let record = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(draft.wellbeing), at: 20),
+            DiaryField.outing.rawValue: revision(try DiaryCodec.encode(draft.outing), at: 20)
+        ])
+        let day = PDFReportDay(date: date, record: record, draft: draft)
+        let end = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: date))
+        let points = ImpactAnalysisData.wellbeingPoints(days: [day], from: date, before: end)
+        XCTAssertEqual(points.count, 3)
+        XCTAssertEqual(points[0].date, date)
+        XCTAssertEqual(points[0].value, 2)
+        XCTAssertEqual(Calendar.current.component(.hour, from: points[1].date), 14)
+        XCTAssertEqual(Calendar.current.component(.minute, from: points[1].date), 30)
+        XCTAssertEqual(points[1].value, 5)
+        XCTAssertEqual(points[2].date, end.addingTimeInterval(-1))
+        XCTAssertEqual(points[2].value, 5)
+    }
+
+    func testBaseMedicationReferenceDisplaysWithNonNumericButIdenticalAmount() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        let medication = MedicationList(items: [Medication(name: "Basis", quantity: "1/2 Tablette")])
+        let record = DayRecord(fields: [
+            DiaryField.baseMedication.rawValue: revision(try DiaryCodec.encode(medication), at: 20)
+        ])
+        let day = PDFReportDay(date: date, record: record, draft: record.draft())
+        let end = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 3, to: date))
+        let points = ImpactAnalysisData.basePoints(days: [day], reference: MedicationList(),
+                                                   from: date, before: end)
+        XCTAssertFalse(points.isEmpty)
+        XCTAssertEqual(points.first?.value, 2)
+        XCTAssertEqual(points.last?.value, 2)
+        XCTAssertEqual(ImpactAnalysisData.relativeAmount(
+            medication.items, reference: medication.items), 2)
+    }
+
     func testImpactRescueTimeProfileAndOverlappingEffects() throws {
         XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: -1), 0)
         XCTAssertEqual(ImpactAnalysisData.rescueEffect(elapsedHours: 0), 0)

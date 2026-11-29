@@ -75,6 +75,8 @@ struct PeopleImpact: Codable, Equatable {
     var affectedWellbeing = false
     var effect: Wellbeing = .fairlyGood
     var notes = ""
+    // Optional HH:mm for the encounter. Older encrypted records decode without it.
+    var time: String? = nil
 }
 
 struct RescueMedication: Codable, Equatable {
@@ -297,6 +299,10 @@ struct DayDraft: Equatable {
         people = people.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && seen.insert($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)).inserted }
         peopleImpact.notes = peopleImpact.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let entered = peopleImpact.time {
+            let cleaned = entered.trimmingCharacters(in: .whitespacesAndNewlines)
+            peopleImpact.time = cleaned.isEmpty ? nil : cleaned
+        }
         if people.isEmpty { peopleImpact = PeopleImpact() }
         else if !peopleImpact.affectedWellbeing { peopleImpact.notes = "" }
     }
@@ -341,6 +347,17 @@ struct DayDraft: Equatable {
                   let hour = Int(parts[0]), let minute = Int(parts[1]),
                   (0...23).contains(hour), (0...59).contains(minute) else {
                 return "Bitte die Uhrzeit der Unternehmung als HH:mm eingeben oder das Feld leer lassen."
+            }
+        }
+        if !people.isEmpty, let entered = peopleImpact.time {
+            let parts = entered.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2,
+                  parts[0].count == 2, parts[1].count == 2,
+                  parts[0].allSatisfy({ $0.isASCII && $0.isNumber }),
+                  parts[1].allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let hour = Int(parts[0]), let minute = Int(parts[1]),
+                  (0...23).contains(hour), (0...59).contains(minute) else {
+                return "Bitte die Uhrzeit der Begegnung als HH:mm eingeben oder das Feld leer lassen."
             }
         }
         return nil
@@ -475,7 +492,10 @@ enum FieldDescription {
             return DiaryCodec.decode([String].self, json)?.joined(separator: ", ").nilIfEmpty ?? "Keine Begegnungen"
         case .peopleImpact:
             guard let value = DiaryCodec.decode(PeopleImpact.self, json) else { return "Unbekannt" }
-            return value.affectedWellbeing ? "Einfluss: \(value.effect.title)" + (value.notes.isEmpty ? "" : " · \(value.notes)") : "Kein Einfluss"
+            return (value.time.map { $0 + " Uhr · " } ?? "")
+                + (value.affectedWellbeing
+                    ? "Einfluss: \(value.effect.title)" + (value.notes.isEmpty ? "" : " · \(value.notes)")
+                    : "Kein Einfluss")
         case .aggression:
             return DiaryCodec.decode(AggressiveBehavior.self, json)?.summary ?? "Unbekannt"
         case .screenTime:

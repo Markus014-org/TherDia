@@ -332,7 +332,8 @@ enum PDFReportBuilder {
                     yesNo("Begegnungen", { !$0.draft.people.isEmpty })
                     if options.showNames {
                         for day in days where !day.draft.people.isEmpty {
-                            line("\(day.date.formatted(date: .abbreviated, time: .omitted)): \(day.draft.people.joined(separator: ", "))")
+                            line("\(day.date.formatted(date: .abbreviated, time: .omitted)): \(day.draft.people.joined(separator: ", "))"
+                                 + (day.draft.peopleImpact.time.map { " · " + $0 + " Uhr" } ?? ""))
                         }
                     }
                 case .screenTime:
