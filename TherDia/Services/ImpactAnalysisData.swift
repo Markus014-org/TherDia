@@ -130,7 +130,10 @@ enum ImpactAnalysisData {
     /// between 08:00 and the day's first recorded change.
     static func wellbeingPoints(days: [PDFReportDay], from lower: Date, before upper: Date) -> [ImpactPoint] {
         let plateau: TimeInterval = 20 * 60
-        let sampleInterval: TimeInterval = 10 * 60
+        // Limit the number of Chart marks for 90-day PDF exports while
+        // retaining exact event and peak timestamps independently of sampling.
+        let sampleInterval: TimeInterval =
+            upper.timeIntervalSince(lower) > 30 * daySeconds ? 30 * 60 : 10 * 60
         struct Anchor {
             let time: Date
             let value: Double
