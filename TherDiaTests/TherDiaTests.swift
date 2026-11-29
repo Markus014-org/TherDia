@@ -535,6 +535,51 @@ final class TherDiaTests: XCTestCase {
         XCTAssertEqual(points.first(where: { $0.date == fifth })?.value, 0)
     }
 
+    func testOptionalOutingTimeBackwardsCompatibleAndValidated() throws {
+        let oldJSON = #"{"happened":true,"activity":"Spaziergang","affectedWellbeing":true,"effect":0,"notes":"Danach besser"}"#
+        let legacy = try XCTUnwrap(DiaryCodec.decode(Outing.self, oldJSON))
+        XCTAssertNil(legacy.time)
+        XCTAssertEqual(legacy.activity, "Spaziergang")
+
+        var draft = DayDraft()
+        draft.baseMedication.items.removeAll()
+        draft.outing = legacy
+        draft.outing.time = "15:45"
+        XCTAssertNil(draft.validationError)
+        let fields = try draft.serializedFields()
+        let restored = try XCTUnwrap(DiaryCodec.decode(Outing.self, fields[.outing]))
+        XCTAssertEqual(restored.time, "15:45")
+        draft.outing.time = "25:90"
+        XCTAssertNotNil(draft.validationError)
+        draft.outing.time = " "
+        draft.normalize()
+        XCTAssertNil(draft.outing.time)
+        XCTAssertNil(draft.validationError)
+        draft.outing.happened = false
+        draft.outing.time = "09:30"
+        draft.normalize()
+        XCTAssertNil(draft.outing.time)
+    }
+
+    func testTimedOutingMarkerAndWellbeingUpdateAppearAtSelectedHour() throws {
+        let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
+        var draft = DayDraft()
+        draft.wellbeing = .bad
+        draft.outing = Outing(happened: true, activity: "Ausflug", time: "14:30",
+                              affectedWellbeing: true, effect: .good)
+        let record = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(draft.wellbeing), at: 20),
+            DiaryField.outing.rawValue: revision(try DiaryCodec.encode(draft.outing), at: 20)
+        ])
+        var db = DiaryDatabase()
+        db.days[DiaryCodec.dateKey(date)] = record
+        let expected = try XCTUnwrap(ImpactAnalysisData.intakeDate("14:30", on: date))
+        let points = ImpactAnalysisData.points(database: db, from: date, through: date,
+                                               selected: [.outing])
+        XCTAssertEqual(points.first(where: { $0.series == .outing })?.date, expected)
+        XCTAssertEqual(points.first(where: { $0.series == .wellbeing && $0.date == expected })?.value, 5)
+    }
+
     func testImpactWellbeingReplacementAtTwoHoursAndOutingMarker() throws {
         let date = try XCTUnwrap(DiaryCodec.date(from: "2026-11-29"))
         var draft = DayDraft()

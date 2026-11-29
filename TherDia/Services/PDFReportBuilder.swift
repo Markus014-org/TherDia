@@ -324,7 +324,8 @@ enum PDFReportBuilder {
                     yesNo("Unternehmungen", { $0.draft.outing.happened })
                     if options.showNotes {
                         for day in days where day.draft.outing.happened {
-                            line("\(day.date.formatted(date: .abbreviated, time: .omitted)): \(day.draft.outing.activity)")
+                            line("\(day.date.formatted(date: .abbreviated, time: .omitted)): \(day.draft.outing.activity)"
+                                 + (day.draft.outing.time.map { " · " + $0 + " Uhr" } ?? ""))
                         }
                     }
                 case .encounters:
@@ -375,7 +376,8 @@ enum PDFReportBuilder {
                                         }.joined(separator: ", ")) : "Nein"
                                 }
                                 if field == .outing && !options.showNotes {
-                                    value = day.draft.outing.happened ? "Ja" : "Nein"
+                                    value = day.draft.outing.happened ?
+                                        ("Ja" + (day.draft.outing.time.map { " · " + $0 + " Uhr" } ?? "")) : "Nein"
                                 }
                                 if field == .peopleImpact && !options.showNotes {
                                     value = day.draft.peopleImpact.affectedWellbeing ?
