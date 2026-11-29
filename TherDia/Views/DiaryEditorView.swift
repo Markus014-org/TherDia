@@ -78,6 +78,11 @@ struct DiaryEditorView: View {
                     }
 
                     SectionCard("Basis-Medikation", subtitle: "Vorausgefüllt aus den Einstellungen, täglich anpassbar") {
+                        if draft.baseMedication.items.isEmpty {
+                            Text("Keine Basismedikation für diesen Tag eingetragen. Beim Speichern wird dies als fehlende Einnahme dokumentiert.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                         ForEach(draft.baseMedication.items.indices, id: \.self) { index in
                             HStack(alignment: .center, spacing: 6) {
                                 medicationFields(name: $draft.baseMedication.items[index].name,
