@@ -229,8 +229,12 @@ enum ImpactAnalysisData {
         // as no registered dose, but completely absent days are not filled in.
         let data = days
         guard let first = data.first else { return [] }
+        let earliestDose = data.first {
+            $0.record.field(.baseMedication) != nil &&
+            $0.draft.baseMedication.items.contains { !$0.name.isEmpty }
+        }
         let baseline = reference.items.contains(where: { !$0.name.isEmpty })
-            ? reference.items : first.draft.baseMedication.items
+            ? reference.items : (earliestDose?.draft.baseMedication.items ?? [])
         let events: [BaseTransition] = data.compactMap { day in
             let value: Double?
             if day.record.field(.baseMedication) == nil {
