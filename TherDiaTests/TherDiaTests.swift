@@ -479,6 +479,17 @@ final class TherDiaTests: XCTestCase {
         XCTAssertEqual(points.first(where: { $0.date == time })?.value ?? -1, 1 + (0.5 / 1.5), accuracy: 0.001)
     }
 
+    func testSavedDayCanExplicitlyHaveNoBaseMedication() throws {
+        var draft = DayDraft()
+        draft.baseMedication.items.removeAll()
+        XCTAssertNil(draft.validationError)
+        let fields = try draft.serializedFields()
+        let decoded = try XCTUnwrap(DiaryCodec.decode(MedicationList.self, fields[.baseMedication]))
+        XCTAssertTrue(decoded.items.isEmpty)
+        draft.baseMedication.items.append(Medication(name: "Nur Name", quantity: ""))
+        XCTAssertNotNil(draft.validationError)
+    }
+
     func testImpactBaseDoseReferenceAndUnknownUnits() {
         let baseline = [Medication(name: "A", quantity: "10 mg")]
         XCTAssertEqual(ImpactAnalysisData.relativeAmount(
