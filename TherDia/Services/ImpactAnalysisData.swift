@@ -87,7 +87,7 @@ enum ImpactAnalysisData {
         let upper = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: end)) ?? end
         let lower = calendar.startOfDay(for: start)
         let allDays = PDFReportData.selectedDays(in: database,
-            from: calendar.date(byAdding: .day, value: -2, to: lower) ?? lower, through: end)
+            from: Date(timeIntervalSince1970: 0), through: end)
         var points: [ImpactPoint] = []
         points += wellbeingPoints(days: days, from: lower, before: upper)
         for day in days {
@@ -249,7 +249,7 @@ enum ImpactAnalysisData {
         guard let initial = events.first else { return [] }
         let initialValue = first.record.field(.baseMedication) == nil ? 0 :
             (relativeAmount(first.draft.baseMedication.items, reference: baseline) ?? initial.value)
-        let initialDate = max(lower, first.date)
+        let initialDate = first.date
         var output: [ImpactPoint] = []
         var current = initialValue
         var last = initialDate
@@ -270,12 +270,33 @@ enum ImpactAnalysisData {
             output.append(ImpactPoint(date: upper.addingTimeInterval(-1), series: .baseMedication,
                                       value: current))
         }
-        // Merge overlapping segment boundaries to avoid duplicate SwiftUI IDs.
+        // Include previous values at the visible time boundaries, so dose changes
+        // before the selected period remain reflected in its first points.
         var byDate: [Date: ImpactPoint] = [:]
-        for point in output where point.date >= lower && point.date < upper {
-            byDate[point.date] = point
+        for point in output { byDate[point.date] = point }
+        let sorted = byDate.values.sorted { $0.date < $1.date }
+        func interpolated(at date: Date) -> Double? {
+            guard let first = sorted.first, date >= first.date else { return nil }
+            guard let last = sorted.last else { return nil }
+            if date >= last.date { return last.value }
+            for i in 1..<sorted.count where sorted[i].date >= date {
+                let prior = sorted[i - 1], next = sorted[i]
+                let span = next.date.timeIntervalSince(prior.date)
+                guard span > 0 else { return next.value }
+                let proportion = date.timeIntervalSince(prior.date) / span
+                return prior.value + proportion * (next.value - prior.value)
+            }
+            return nil
         }
-        return byDate.values.sorted { $0.date < $1.date }
+        if let value = interpolated(at: lower) {
+            byDate[lower] = ImpactPoint(date: lower, series: .baseMedication, value: value)
+        }
+        let final = upper.addingTimeInterval(-1)
+        if let value = interpolated(at: final) {
+            byDate[final] = ImpactPoint(date: final, series: .baseMedication, value: value)
+        }
+        return byDate.values.filter { $0.date >= lower && $0.date < upper }
+            .sorted { $0.date < $1.date }
     }
 
     static func intakeDate(_ text: String?, on date: Date) -> Date? {
