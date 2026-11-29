@@ -1,8 +1,8 @@
 {
   "availableVersion": "1.0.0",
-  "availableBuild": "15",
+  "availableBuild": "16",
   "releaseHighlights": [
-    "Update release highlights for TestFlight build 14",
-    "Verlauf: 24h-Befindensstufen und Zeitbalken für Schule, Therapie, Begegnungen, Bildschirmzeit (#9)"
+    "Update release highlights for TestFlight build 15",
+    "Sinusähnliche Befindenskurve mit Tages-Scheitelpunkten und Unternehmungen um 14 Uhr (#10)"
   ]
 }
