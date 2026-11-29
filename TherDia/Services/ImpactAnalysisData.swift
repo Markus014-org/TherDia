@@ -24,7 +24,7 @@ enum ImpactSeries: String, CaseIterable, Identifiable, Hashable {
     var explanation: String {
         switch self {
         case .wellbeing:
-            return "1 = extrem schlecht bis 5 = gut; Befinden nach Notmedikation ab 2 Std., nach Unternehmung am Tagesende"
+            return "1 = extrem schlecht bis 5 = gut; Befinden nach Notmedikation ab 2 Std., nach Unternehmung zur angegebenen Uhrzeit"
         case .baseMedication:
             return "Referenzmenge = 2; Dosisänderung und ausdrücklich fehlende Einnahme: Übergang über 24 Std."
         case .rescueMedication:
@@ -34,7 +34,7 @@ enum ImpactSeries: String, CaseIterable, Identifiable, Hashable {
         case .therapy:
             return "0,5 = KJP geplant, 1 = KJP besucht, 1,5 = ASS geplant, 2 = ASS besucht"
         case .outing:
-            return "Einzelpunkt = Unternehmung (ohne erfasste Uhrzeit am Tagesende markiert)"
+            return "Einzelpunkt zur erfassten Uhrzeit; ältere Einträge ohne Uhrzeit am Tagesende markiert"
         case .encounters:
             return "0 = keine Begegnung; ab 1 Person Wert 1, jede weitere Person +0,25"
         case .screenTime:
@@ -94,10 +94,13 @@ enum ImpactAnalysisData {
             for series in ImpactSeries.selectable where selected.contains(series) {
                 guard ![.wellbeing, .baseMedication, .rescueMedication].contains(series),
                       let value = metric(for: series, day: day) else { continue }
-                // The data model contains no event time for the listed daily events.
-                // Undertakings are indicated only as a point, never connected by a line.
-                let hour = series == .outing ? 23 : 12
-                let at = calendar.date(byAdding: .hour, value: hour, to: day.date) ?? day.date
+                // Undertakings remain isolated points, now placed at the selected
+                // outing time. Legacy entries without a time stay at 23:00.
+                let fallbackHour = series == .outing ? 23 : 12
+                let fallback = calendar.date(byAdding: .hour, value: fallbackHour, to: day.date) ?? day.date
+                let at = series == .outing
+                    ? (intakeDate(day.draft.outing.time, on: day.date) ?? fallback)
+                    : fallback
                 points.append(ImpactPoint(date: at, series: series, value: value))
             }
         }
@@ -128,8 +131,10 @@ enum ImpactAnalysisData {
                 result.append(ImpactPoint(date: timestamp, series: .wellbeing, value: Double(after.score)))
             }
             if day.draft.outing.happened && day.draft.outing.affectedWellbeing {
-                // Outing has no time field in TherDia; only day-end placement is possible.
-                let time = calendar.date(byAdding: .hour, value: 23, to: day.date) ?? day.date
+                // Use the documented outing time. Legacy entries without time
+                // remain at 23:00, matching their previous chart placement.
+                let fallback = calendar.date(byAdding: .hour, value: 23, to: day.date) ?? day.date
+                let time = intakeDate(day.draft.outing.time, on: day.date) ?? fallback
                 result.append(ImpactPoint(date: time, series: .wellbeing,
                                           value: Double(day.draft.outing.effect.score)))
             }
