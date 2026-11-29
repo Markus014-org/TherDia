@@ -492,7 +492,10 @@ enum FieldDescription {
             return DiaryCodec.decode([String].self, json)?.joined(separator: ", ").nilIfEmpty ?? "Keine Begegnungen"
         case .peopleImpact:
             guard let value = DiaryCodec.decode(PeopleImpact.self, json) else { return "Unbekannt" }
-            return value.affectedWellbeing ? "Einfluss: \(value.effect.title)" + (value.notes.isEmpty ? "" : " · \(value.notes)") : "Kein Einfluss"
+            return (value.time.map { $0 + " Uhr · " } ?? "")
+                + (value.affectedWellbeing
+                    ? "Einfluss: \(value.effect.title)" + (value.notes.isEmpty ? "" : " · \(value.notes)")
+                    : "Kein Einfluss")
         case .aggression:
             return DiaryCodec.decode(AggressiveBehavior.self, json)?.summary ?? "Unbekannt"
         case .screenTime:
