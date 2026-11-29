@@ -96,7 +96,8 @@ enum ImpactAnalysisData {
                       let value = metric(for: series, day: day) else { continue }
                 // The data model contains no event time for the listed daily events.
                 // Undertakings are indicated only as a point, never connected by a line.
-                let at = calendar.date(byAdding: .hour, value: 12, to: day.date) ?? day.date
+                let hour = series == .outing ? 23 : 12
+                let at = calendar.date(byAdding: .hour, value: hour, to: day.date) ?? day.date
                 points.append(ImpactPoint(date: at, series: series, value: value))
             }
         }
