@@ -123,6 +123,16 @@ enum PDFReportBuilder {
                 }
             }
 
+            // Use a real vector circle for each individual rescue dose in PDFs.
+            // Reserve room first so a marker stays on the page with its text.
+            func rescueLine(_ text: String, indent: CGFloat = 0) {
+                room(28)
+                UIColor.systemBlue.setFill()
+                UIBezierPath(ovalIn: CGRect(x: margin + 3 + indent, y: y + 4,
+                                           width: 9, height: 9)).fill()
+                line(text, indent: indent + 19)
+            }
+
             func heading(_ title: String) {
                 room(53)
                 y += 12
@@ -284,7 +294,7 @@ enum PDFReportBuilder {
                                 detailParts.append("Befinden danach: " + wellbeing.title)
                             }
                             let details = detailParts.filter { !$0.isEmpty }.joined(separator: " · ")
-                            line("\(day.date.formatted(date: .abbreviated, time: .omitted)) · \(index + 1): \(details)")
+                            rescueLine("\(day.date.formatted(date: .abbreviated, time: .omitted)) · \(index + 1): \(details)")
                             if options.showNotes && !rescue.wellbeingNotes.isEmpty {
                                 line("Anmerkung: " + rescue.wellbeingNotes, indent: 10)
                             }
@@ -357,14 +367,28 @@ enum PDFReportBuilder {
                             if field == .injuries && !options.parts.contains(.legacyInjuries) { continue }
                             if let raw = day.record.field(field)?.value {
                                 var value = FieldDescription.describe(field, json: raw)
-                                if field == .rescueMedication && !options.showNotes {
+                                if field == .rescueMedication {
                                     let medications = day.draft.rescueMedication.items
-                                    value = medications.isEmpty ? "Nein" : medications.enumerated().map { index, rescue in
-                                        "\(index + 1). " + rescue.medication.summary +
-                                        (rescue.time.map { " · " + $0 + " Uhr" } ?? "") +
-                                        (rescue.tirednessAfter.map { " · Müdigkeit: " + ($0 ? "Ja" : "Nein") } ?? "") +
-                                        (rescue.wellbeingAfter.map { " · Befinden danach: " + $0.title } ?? "")
-                                    }.joined(separator: " | ")
+                                    if medications.isEmpty {
+                                        line("Notmedikation: Nein", indent: 12)
+                                    } else {
+                                        line("Notmedikation:", indent: 12)
+                                        for (index, rescue) in medications.enumerated() {
+                                            var detail = "\(index + 1). " + rescue.medication.summary
+                                            if let at = rescue.time { detail += " · " + at + " Uhr" }
+                                            if let tired = rescue.tirednessAfter {
+                                                detail += " · Müdigkeit: " + (tired ? "Ja" : "Nein")
+                                            }
+                                            if let wellbeing = rescue.wellbeingAfter {
+                                                detail += " · Befinden danach: " + wellbeing.title
+                                            }
+                                            rescueLine(detail, indent: 12)
+                                            if options.showNotes && !rescue.wellbeingNotes.isEmpty {
+                                                line("Anmerkung: " + rescue.wellbeingNotes, indent: 31)
+                                            }
+                                        }
+                                    }
+                                    continue
                                 }
                                 if field == .people && !options.showNames {
                                     value = "\(day.draft.people.count) Person(en) – Namen ausgeblendet"
