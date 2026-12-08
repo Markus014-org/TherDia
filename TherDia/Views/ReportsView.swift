@@ -107,6 +107,7 @@ struct ReportsView: View {
     @State private var screenTimeFilter = "Alle"
     @State private var showPDFExport = false
     @State private var showImpactAnalysis = false
+    @State private var showPatternAnalysis = false
     @State private var selectedOuting = "Alle"
     @State private var selectedMedication = "Alle"
     @State private var visibleFields = Set(DiaryField.allCases)
@@ -300,6 +301,13 @@ struct ReportsView: View {
                         }.font(.footnote)
                     }
 
+                    SectionCard("Zusammenhänge und Muster") {
+                        Text("Vergleiche das Befinden mit dokumentierten Ereignissen, erkenne Schwankungen und untersuche Folgetage. Die Auswertung nutzt ausschließlich gespeicherte Angaben.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Button { showPatternAnalysis = true } label: {
+                            Label("Musteranalyse öffnen", systemImage: "chart.bar.xaxis")
+                        }.buttonStyle(.borderedProminent)
+                    }
                     SectionCard("Neue Auswertung · Ereignisse und Wohlbefinden") {
                         Text("Wähle Zeitraum und mehrere Ereignisse unabhängig von den bestehenden Filtern. "
                              + "Vergleiche sie mit dem Tagesbefinden und exportiere den Graphen als PDF.")
@@ -348,6 +356,16 @@ struct ReportsView: View {
             .background(TherDiaTheme.canvas)
             .navigationTitle("Berichte")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showPatternAnalysis) {
+                NavigationStack {
+                    PatternAnalysisView(database: model.database)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Schließen") { showPatternAnalysis = false }
+                            }
+                        }
+                }
+            }
             .sheet(isPresented: $showImpactAnalysis) {
                 NavigationStack {
                     ImpactAnalysisView(database: model.database,

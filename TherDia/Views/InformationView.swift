@@ -18,6 +18,7 @@ struct InformationView: View {
                 reminderGuide
                 reportsGuide
                 impactGuide
+                patternGuide
                 pdfGuide
                 syncGuide
                 encryptionGuide
@@ -229,6 +230,18 @@ struct InformationView: View {
             HelpLine("Statistiken oder Tagesliste",
                      "Wechsle zwischen Diagrammen, Prozentwerten und zeitlichem Verlauf oder der chronologischen Liste. Ausgewertet werden unter anderem Wohlbefinden nach Notmedikation, deren Zeitpunkt und eventuelle Müdigkeit sowie Schule, Begegnungen und Bildschirmzeit. Ein ausdrücklich nicht beantwortetes Feld wird nicht als „Nein“ gedeutet. Die Statistiken beziehen sich auf dokumentierte Tage beziehungsweise auf die jeweils erfassten Angaben – nicht automatisch auf alle Kalendertage.",
                      icon: "chart.bar")
+        }
+    }
+
+    private var patternGuide: some View {
+        SectionCard("Zusammenhänge und Muster") {
+            HelpLine("Musteranalyse öffnen",
+                     "Wähle unter Berichte den neuen Bereich Zusammenhänge und Muster und einen eigenen Zeitraum. Vergleiche Tagesbefinden, Ereignisse, Folgetage, Wochentage, Befindensphasen und dokumentierte Angaben nach Notmedikation. Die Analyse läuft lokal und nutzt nur gespeicherte Angaben, keine Diagrammkurven.",
+                     icon: "chart.bar.xaxis")
+            Divider()
+            HelpLine("Grenzen der Auswertung",
+                     "Fehlende Angaben werden nicht als Nein gezählt. Vergleichsgruppen zeigen ihre Fallzahl. Die Ergebnisse sind beschreibend, keine Ursachen- oder Wirkungsnachweise. Ohne tatsächliche Bewertungsuhrzeiten sind stundenweise Vorher-nachher-Analysen nicht möglich.",
+                     icon: "info.circle")
         }
     }
 
