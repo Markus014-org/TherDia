@@ -86,9 +86,22 @@ enum ImpactTrendPDFBuilder {
                 let row = index / 3
                 let x = margin + CGFloat(column) * (colWidth + 16)
                 let lineY = rowStart + CGFloat(row) * 40
-                UIColor(ImpactTrendPalette.color(for: series)).setFill()
-                UIBezierPath(ovalIn: CGRect(x: x, y: lineY + 2, width: 9, height: 9)).fill()
-                _ = draw(series.title, x: x + 14, y: lineY, width: colWidth - 14,
+                if series == .wellbeing {
+                    // The wellbeing line is multicolored, so show the five
+                    // quality colors instead of a misleading single-color dot.
+                    for (step, quality) in Wellbeing.allCases.enumerated() {
+                        UIColor(TherDiaTheme.quality(quality)).setFill()
+                        UIBezierPath(ovalIn: CGRect(x: x + CGFloat(step) * 7,
+                                                   y: lineY + 2, width: 6, height: 9)).fill()
+                    }
+                } else {
+                    UIColor(ImpactTrendPalette.color(for: series)).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: x, y: lineY + 2,
+                                               width: 9, height: 9)).fill()
+                }
+                let labelOffset: CGFloat = series == .wellbeing ? 42 : 14
+                _ = draw(series.title, x: x + labelOffset, y: lineY,
+                         width: colWidth - labelOffset,
                          size: 9, bold: true, color: ink)
                 _ = draw(series.explanation, x: x + 14, y: lineY + 12,
                          width: colWidth - 14, size: 7.5, color: muted)
