@@ -34,7 +34,7 @@ enum PDFReportBuilder {
                        page: page, margin: margin, usable: usable, footer: footer,
                        dateRange: dateRange, timestamp: timestamp, patient: patient)
         }
-        try content.write(to: target, options: Data.WritingOptions.atomic)
+        try content.write(to: target, options: [.atomic, .completeFileProtection])
         return target
     }
 
@@ -241,8 +241,25 @@ enum PDFReportBuilder {
                  color: muted)
             y += 8
 
+            let hasPatterns = !options.parts.isDisjoint(with: Set(PDFReportPart.patternParts))
+            let pattern = PatternAnalysis.Result(days: hasPatterns ? days.sorted { $0.date < $1.date }.map(PatternAnalysis.Day.init) : [], calendar: .current)
+            var explainedPatterns = false
             for part in PDFReportPart.allCases where options.parts.contains(part) {
+                if PDFReportPart.patternParts.contains(part) {
+                    if !explainedPatterns {
+                        heading("Zusammenhänge und Muster · Methodik")
+                        line(PatternPDFContent.caveat, color: muted)
+                        explainedPatterns = true
+                    }
+                    heading(part.rawValue)
+                    for row in PatternPDFContent.lines(for: part, result: pattern) { line(row) }
+                    y += 10
+                    continue
+                }
                 switch part {
+                case .impactTrend:
+                    // Rendered separately in the combined exporter, preserving the landscape chart.
+                    break
                 case .overview:
                     heading("Überblick und Kennzahlen")
                     line("Dokumentierte Tage: \(days.count)")
@@ -424,6 +441,7 @@ enum PDFReportBuilder {
                                  (options.showNotes ? day.draft.injuries.details : "Eintrag vorhanden"))
                         }
                     }
+                default: break // Pattern parts handled above.
                 }
                 y += 10
             }

@@ -14,7 +14,32 @@ enum PDFReportPart: String, CaseIterable, Identifiable, Hashable {
     case screenTime = "Bildschirmzeit (Diagramm)"
     case dailyEntries = "Chronologische Tagebucheinträge"
     case legacyInjuries = "Ältere Verletzungseinträge"
+    case impactTrend = "Ereignisse und Befinden (Verlaufsdiagramm)"
+    case patternOverview = "Muster: Überblick und Befindensschwankungen"
+    case patternAggression = "Muster: Aggressives Verhalten"
+    case patternAggressionBefore = "Muster: Befinden am Vortag bei aggressivem Verhalten"
+    case patternRescue = "Muster: Notmedikation und Tagesbefinden"
+    case patternRescueAfter = "Muster: Befinden nach Notmedikation"
+    case patternTiredness = "Muster: Müdigkeit nach Notmedikation"
+    case patternIntervals = "Muster: Abstände zwischen Notmedikationen"
+    case patternOutings = "Muster: Unternehmungen und Tagesbefinden"
+    case patternOutingEffect = "Muster: Einschätzung des Einflusses von Unternehmungen"
+    case patternEncounters = "Muster: Begegnungen und Tagesbefinden"
+    case patternEncounterEffect = "Muster: Einschätzung des Einflusses von Begegnungen"
+    case patternSchool = "Muster: Schultage und schulfreie Tage"
+    case patternAttendance = "Muster: Unterrichtsteilnahme"
+    case patternSchoolForm = "Muster: Präsenz- und Onlineunterricht"
+    case patternTherapy = "Muster: Therapieteilnahme"
+    case patternNextSchool = "Muster: Folgetag nach Unterricht"
+    case patternNextRescue = "Muster: Folgetag nach Notmedikation"
+    case patternNextOuting = "Muster: Folgetag nach Unternehmung"
+    case patternNextEncounter = "Muster: Folgetag nach Begegnung"
+    case patternWeekdays = "Muster: Wochentage"
     var id: String { rawValue }
+    static let patternParts: [PDFReportPart] = [.patternOverview, .patternAggression, .patternAggressionBefore, .patternRescue, .patternRescueAfter, .patternTiredness, .patternIntervals, .patternOutings, .patternOutingEffect, .patternEncounters, .patternEncounterEffect, .patternSchool, .patternAttendance, .patternSchoolForm, .patternTherapy, .patternNextSchool, .patternNextRescue, .patternNextOuting, .patternNextEncounter, .patternWeekdays]
+    static var standardParts: [PDFReportPart] {
+        allCases.filter { $0 != .impactTrend && !patternParts.contains($0) }
+    }
 }
 
 enum PDFReportRange: String, CaseIterable, Identifiable {

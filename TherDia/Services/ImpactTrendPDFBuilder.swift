@@ -113,7 +113,7 @@ enum ImpactTrendPDFBuilder {
                      x: margin, y: min(maxY + 2, page.height - 35), width: usable,
                      size: 8, color: muted)
         }
-        try data.write(to: url, options: .atomic)
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
         return url
     }
 }

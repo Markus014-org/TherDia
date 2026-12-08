@@ -280,7 +280,7 @@ struct InformationView: View {
     private var pdfGuide: some View {
         SectionCard("7 · PDF-Berichte erstellen und weitergeben") {
             HelpLine("PDF zusammenstellen",
-                     "Öffne „Berichte → PDF zusammenstellen“. Wähle dort separat den Berichtszeitraum und die gewünschten Teile, zum Beispiel Kennzahlen, Kuchen- oder Verlaufsdiagramme, Notmedikation mit Müdigkeit und Wohlbefinden danach, Schule, aggressives Verhalten, Bildschirmzeit oder Tagebucheinträge. Über „Alle auswählen“ oder die einzelnen Schalter bestimmst du den Umfang.",
+                     "Öffne „Berichte → PDF zusammenstellen“. Wähle dort separat den Berichtszeitraum und die gewünschten Teile, zum Beispiel Kennzahlen, Kuchen- oder Verlaufsdiagramme, Notmedikation mit Müdigkeit und Wohlbefinden danach, Schule, aggressives Verhalten, Bildschirmzeit oder Tagebucheinträge. Auch das Ereignis-Verlaufsdiagramm mit einzeln wählbaren Ereignissen und jede Musteranalyse können im selben PDF kombiniert werden. Über „Alle auswählen“ oder die einzelnen Schalter bestimmst du den Umfang. Die letzte Inhaltsauswahl wird auf diesem Gerät wieder vorgeschlagen. Patientennamen, Datumsbereiche und Datenschutzschalter werden nicht als Voreinstellung gespeichert.",
                      icon: "doc.richtext")
             Divider()
             HelpLine("Patientenname (optional)",

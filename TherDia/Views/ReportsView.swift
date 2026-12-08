@@ -358,7 +358,7 @@ struct ReportsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showPatternAnalysis) {
                 NavigationStack {
-                    PatternAnalysisView(database: model.database)
+                    PatternAnalysisView(database: model.database, defaultBase: model.defaultBase, defaultRescue: model.defaultRescue)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Schließen") { showPatternAnalysis = false }
@@ -378,7 +378,7 @@ struct ReportsView: View {
                 }
             }
             .sheet(isPresented: $showPDFExport) {
-                PDFReportExportView(database: model.database)
+                PDFReportExportView(database: model.database, defaultBase: model.defaultBase, defaultRescue: model.defaultRescue)
             }
         }
     }

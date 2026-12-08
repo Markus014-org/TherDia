@@ -2,6 +2,9 @@ import SwiftUI
 
 struct PatternAnalysisView: View {
     let database: DiaryDatabase
+    let defaultBase: MedicationList
+    let defaultRescue: Medication
+    @State private var showPDFExport = false
     @State private var period: PDFReportRange = .month
     @State private var from = Calendar.current.date(byAdding: .day, value: -29, to: .now) ?? .now
     @State private var until = Date()
@@ -83,6 +86,13 @@ struct PatternAnalysisView: View {
                         ContentUnavailableView("Keine Einträge", systemImage: "chart.bar.xaxis",
                             description: Text("Wähle einen Zeitraum mit Tagebucheinträgen."))
                     } else {
+                        SectionCard("PDF-Bericht zusammenstellen") {
+                            Button { showPDFExport = true } label: {
+                                Label("PDF-Export öffnen", systemImage: "doc.richtext")
+                            }.buttonStyle(.borderedProminent)
+                            Text("Musteranalysen und weitere Berichtsteile einzeln auswählen.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         sections(result)
                     }
                 }
@@ -91,6 +101,10 @@ struct PatternAnalysisView: View {
         .background(TherDiaTheme.canvas)
         .navigationTitle("Zusammenhänge und Muster")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showPDFExport) {
+            PDFReportExportView(database: database, defaultBase: defaultBase, defaultRescue: defaultRescue,
+                initialStart: start, initialEnd: end, suggestedParts: Set(PDFReportPart.patternParts))
+        }
     }
 
     @ViewBuilder private func sections(_ r: PatternAnalysis.Result) -> some View {

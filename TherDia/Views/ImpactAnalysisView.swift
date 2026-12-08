@@ -10,11 +10,7 @@ struct ImpactAnalysisView: View {
     @State private var from = Calendar.current.date(byAdding: .day, value: -29, to: .now) ?? .now
     @State private var until = Date()
     @State private var selected: Set<ImpactSeries> = [.rescueMedication, .school]
-    @State private var patientName = ""
-    @State private var pdfURL: URL?
-    @State private var showingPreview = false
-    @State private var exportError: String?
-    @State private var generated = false
+    @State private var showSharedPDF = false
 
     private var start: Date { period == .custom ? from : period.start() }
     private var end: Date { period == .custom ? until : .now }
@@ -60,7 +56,7 @@ struct ImpactAnalysisView: View {
                             set: { enabled in
                                 if enabled { selected.insert(series) }
                                 else { selected.remove(series) }
-                                generated = false
+
                             }
                         )) {
                             HStack(spacing: 8) {
@@ -73,12 +69,12 @@ struct ImpactAnalysisView: View {
                     HStack {
                         Button("Alle") {
                             selected = Set(ImpactSeries.selectable)
-                            generated = false
+
                         }
                         Spacer()
                         Button("Keine") {
                             selected.removeAll()
-                            generated = false
+
                         }
                     }
                     .font(.subheadline)
@@ -104,25 +100,13 @@ struct ImpactAnalysisView: View {
                 }
 
                 SectionCard("Diagramm als PDF") {
-                    TextField("Patient/in (optional)", text: $patientName)
-                        .textFieldStyle(.roundedBorder)
-                    Text("Zeitraum, Patientenangabe und Legende werden im PDF ergänzt. "
-                         + "Das PDF ist nicht verschlüsselt.")
+                    Text("Das Verlaufsdiagramm kann mit weiteren Berichtsteilen und Musteranalysen kombiniert werden. Die zuletzt getroffene PDF-Auswahl wird vorgeschlagen.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button {
-                        createPDF()
-                    } label: {
-                        Label("Graph als PDF erstellen", systemImage: "doc.richtext")
+                    Button { showSharedPDF = true } label: {
+                        Label("PDF zusammenstellen", systemImage: "doc.richtext")
                             .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
+                    }.buttonStyle(.borderedProminent)
                     .disabled(points.isEmpty || !validDates)
-                    if let pdfURL, generated {
-                        Button("PDF ansehen") { showingPreview = true }
-                        ShareLink(item: pdfURL) {
-                            Label("PDF speichern, versenden oder drucken", systemImage: "square.and.arrow.up")
-                        }
-                    }
                 }
             }
             .padding(16)
@@ -130,61 +114,9 @@ struct ImpactAnalysisView: View {
         .background(TherDiaTheme.canvas)
         .navigationTitle("Ereignisse und Befinden")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: period) { _, _ in generated = false }
-        .onChange(of: from) { _, _ in generated = false }
-        .onChange(of: until) { _, _ in generated = false }
-        .onChange(of: patientName) { _, _ in generated = false }
-        .sheet(isPresented: $showingPreview) {
-            if let pdfURL {
-                NavigationStack {
-                    ImpactPDFPreview(url: pdfURL)
-                        .navigationTitle("Verlaufsdiagramm")
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Fertig") { showingPreview = false }
-                            }
-                        }
-                }
-            }
-        }
-        .alert("PDF-Export", isPresented: Binding(
-            get: { exportError != nil },
-            set: { if !$0 { exportError = nil } }
-        )) {
-            Button("OK") { exportError = nil }
-        } message: {
-            Text(exportError ?? "")
-        }
-    }
-
-    @MainActor private func createPDF() {
-        do {
-            let created = try ImpactTrendPDFBuilder.create(
-                points: points, selected: selected, from: start, through: end,
-                patient: patientName.trimmingCharacters(in: .whitespacesAndNewlines))
-            pdfURL = created
-            generated = true
-        } catch {
-            generated = false
-            exportError = error.localizedDescription
-        }
-    }
-}
-
-private struct ImpactPDFPreview: UIViewRepresentable {
-    let url: URL
-
-    func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.document = PDFDocument(url: url)
-        return view
-    }
-
-    func updateUIView(_ uiView: PDFView, context: Context) {
-        if uiView.document?.documentURL != url {
-            uiView.document = PDFDocument(url: url)
+        .sheet(isPresented: $showSharedPDF) {
+            PDFReportExportView(database: database, defaultBase: defaultBase, defaultRescue: defaultRescue,
+                initialStart: start, initialEnd: end, suggestedParts: [.impactTrend], suggestedSeries: selected)
         }
     }
 }
