@@ -1,8 +1,11 @@
 {
   "availableVersion": "1.0.0",
-  "availableBuild": "18",
+  "availableBuild": "19",
   "releaseHighlights": [
-    "Update release highlights for TestFlight build 16",
-    "Je Notmedikation ein blauer Berichtspunkt und eindeutige Diagrammfarben (#11)"
+    "Neuer Verlaufsvergleich: Wohlbefinden und wählbare Ereignisse",
+    "Zeiträume 7/14/30/90 Tage oder Datum, mehrere Linien gleichzeitig",
+    "Diagramm als PDF speichern, teilen und drucken",
+    "Buildnummer und neue TestFlight-Hinweise in Türkis",
+    "Informationen und Neuerungen je Build"
   ]
 }
