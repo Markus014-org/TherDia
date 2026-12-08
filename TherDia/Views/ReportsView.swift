@@ -374,9 +374,22 @@ struct ReportsView: View {
                 SectionCard(day.date.diaryHeading) {
                     HStack(spacing: 8) {
                         QualityDot(quality: day.draft.wellbeing, size: 20)
-                        if day.draft.rescueMedication.used {
-                            Circle().fill(.blue).frame(width: 12, height: 12)
-                                .accessibilityLabel("Notmedikation")
+                        if !day.draft.rescueMedication.items.isEmpty {
+                            // One visible marker for *every* recorded dose, not
+                            // just a single day-level emergency-medication marker.
+                            LazyVGrid(
+                                columns: Array(repeating: GridItem(.fixed(12), spacing: 5), count: 10),
+                                alignment: .leading, spacing: 5
+                            ) {
+                                ForEach(day.draft.rescueMedication.items.indices, id: \.self) { index in
+                                    Circle()
+                                        .fill(Color.blue)
+                                        .frame(width: 12, height: 12)
+                                        .accessibilityLabel("Notmedikation \(index + 1)")
+                                }
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .accessibilityElement(children: .contain)
                         }
                     }
                     ForEach(DiaryField.allCases.filter { visibleFields.contains($0) && $0 != .wellbeing }) { field in
