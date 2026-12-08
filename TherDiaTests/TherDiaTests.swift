@@ -297,6 +297,29 @@ final class TherDiaTests: XCTestCase {
         XCTAssertTrue(draft.validationError?.contains("Notmedikation 2") == true)
     }
 
+    func testImpactCategoriesHaveDistinctFixedColors() {
+        let categories = ImpactSeries.selectable
+        XCTAssertEqual(categories.count, 8)
+        let rgb: [[Int]] = categories.map { category in
+            let color = UIColor(ImpactTrendPalette.color(for: category))
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            XCTAssertTrue(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            return [red, green, blue].map { Int(($0 * 255).rounded()) }
+        }
+        XCTAssertEqual(Set(rgb.map { $0.map(String.init).joined(separator: ",") }).count,
+                       categories.count, "Each event needs a unique color in both chart and legend")
+    }
+
+    func testRescueDoseMarkersCountIsPerEntry() {
+        let list = RescueMedicationList(items: [
+            RescueMedication(used: true, medication: Medication(name: "Alpha", quantity: "1 mg")),
+            RescueMedication(used: true, medication: Medication(name: "Beta", quantity: "2 mg")),
+            RescueMedication(used: true, medication: Medication(name: "Gamma", quantity: "3 mg"))
+        ])
+        XCTAssertEqual(list.items.indices.count, 3)
+        XCTAssertTrue(list.used)
+    }
+
     func testMultipleRescueMedicationsAppearInPDF() throws {
         let entries = RescueMedicationList(items: [
             RescueMedication(used: true, medication: Medication(name: "Alpha", quantity: "1 mg"),

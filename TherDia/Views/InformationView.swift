@@ -143,7 +143,7 @@ struct InformationView: View {
                      icon: "pills")
             Divider()
             HelpLine("Notmedikation",
-                     "Über „Notmedikation hinzufügen“ kannst du beliebig viele Einnahmen pro Tag mit Art, Menge, Uhrzeit (Wheel-Picker), Müdigkeit als Folge, Wohlbefinden danach und Freitext erfassen. Bereits gespeicherte Einträge erscheinen zunächst nur lesbar; jede Einnahme kann einzeln über „Bearbeiten“ verändert oder entfernt werden. Mit „Tag speichern“ werden Änderungen übernommen. In Berichten markieren blaue Punkte Tage mit Notmedikation.",
+                     "Über „Notmedikation hinzufügen“ kannst du beliebig viele Einnahmen pro Tag mit Art, Menge, Uhrzeit (Wheel-Picker), Müdigkeit als Folge, Wohlbefinden danach und Freitext erfassen. Bereits gespeicherte Einträge erscheinen zunächst nur lesbar; jede Einnahme kann einzeln über „Bearbeiten“ verändert oder entfernt werden. Mit „Tag speichern“ werden Änderungen übernommen. In der chronologischen Tagesliste und in PDF-Berichten erhält jede einzelne Einnahme einen eigenen blauen Punkt (bei drei Einnahmen drei Punkte).",
                      icon: "cross.vial.fill")
             Divider()
             HelpLine("Aggressives Verhalten",
@@ -235,7 +235,7 @@ struct InformationView: View {
     private var impactGuide: some View {
         SectionCard("Neue Auswertung · Ereignisse und Wohlbefinden") {
             HelpLine("Separater Verlaufsvergleich",
-                     "Öffne unter Berichte den Verlaufsvergleich. Der Zeitraum kann unabhängig von anderen Filtern als 7, 14, 30, 90 Tage oder als eigenes Datum gewählt werden. Mehrere Ereignisse können gleichzeitig sichtbar sein.",
+                     "Öffne unter Berichte den Verlaufsvergleich. Der Zeitraum kann unabhängig von anderen Filtern als 7, 14, 30, 90 Tage oder als eigenes Datum gewählt werden. Mehrere Ereignisse können gleichzeitig sichtbar sein. Jede Ereigniskategorie hat eine eigene, gut unterscheidbare und auch in der PDF-Legende identische Farbe. Nur die Befindenskurve bleibt mehrfarbig.",
                      icon: "chart.xyaxis.line")
             Divider()
             HelpLine("Farbiger Befindensverlauf",

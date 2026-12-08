@@ -42,7 +42,7 @@ struct ImpactTrendChart: View {
                     series: .value("Ereignis", point.series.title)
                 )
                 .interpolationMethod(.linear)
-                .foregroundStyle(by: .value("Ereignis", point.series.title))
+                .foregroundStyle(ImpactTrendPalette.color(for: point.series))
                 .lineStyle(StrokeStyle(lineWidth: 1.8))
             }
             ForEach(bars) { point in
@@ -53,7 +53,7 @@ struct ImpactTrendChart: View {
                         yStart: .value("Basis", 0.0),
                         yEnd: .value("Kennwert", point.value)
                     )
-                    .foregroundStyle(by: .value("Ereignis", point.series.title))
+                    .foregroundStyle(ImpactTrendPalette.color(for: point.series))
                     .opacity(0.52)
                 }
             }
@@ -64,8 +64,6 @@ struct ImpactTrendChart: View {
                     .symbolSize(135)
             }
         }
-        .chartForegroundStyleScale(domain: ImpactSeries.allCases.map(\.title),
-                                   range: ImpactSeries.allCases.map { ImpactTrendPalette.color(for: $0) })
         .chartLegend(.hidden)
         .chartYScale(domain: 0...maximum)
         .chartXScale(domain: xDomain)
@@ -97,19 +95,22 @@ enum ImpactTrendPalette {
         ], startPoint: .bottom, endPoint: .top)
     }
 
+    /// One stable, clearly distinct color for each event category. Applied
+    /// directly to all line and bar marks, not by Charts' automatic style scale.
     static func color(for series: ImpactSeries) -> Color {
         switch series {
-        case .wellbeing: return TherDiaTheme.quality(.fairlyGood)
-        case .baseMedication: return .orange
-        case .rescueMedication: return .red
-        case .school: return .blue
-        case .therapy: return .purple
-        case .outing: return .green
-        case .encounters: return .indigo
-        case .screenTime: return .brown
-        case .aggression: return .pink
+        case .wellbeing: return TherDiaTheme.quality(.fairlyGood) // line uses gradient
+        case .baseMedication: return Color(red: 0.94, green: 0.43, blue: 0.05) // burnt orange
+        case .rescueMedication: return Color(red: 0.14, green: 0.37, blue: 0.86) // blue
+        case .school: return Color(red: 0.02, green: 0.55, blue: 0.33) // dark green
+        case .therapy: return Color(red: 0.52, green: 0.22, blue: 0.70) // violet
+        case .outing: return Color(red: 0.87, green: 0.12, blue: 0.48) // magenta
+        case .encounters: return Color(red: 0.06, green: 0.63, blue: 0.68) // cyan
+        case .screenTime: return Color(red: 0.43, green: 0.30, blue: 0.16) // brown
+        case .aggression: return Color(red: 0.79, green: 0.12, blue: 0.13) // dark red
         }
     }
+
 }
 
 struct ImpactLegend: View {
