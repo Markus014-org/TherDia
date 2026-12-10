@@ -33,7 +33,7 @@ platform :ios do
       api_key: api_key,
       ipa: ENV.fetch("IPA_PATH", "TherDia.ipa"),
       app_identifier: ENV.fetch("APP_IDENTIFIER", "de.therdia.app"),
-      skip_waiting_for_build_processing: true,
+      skip_waiting_for_build_processing: false,
       distribute_external: false
     )
   end

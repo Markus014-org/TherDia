@@ -1,16 +1,8 @@
 name: TherDia - TestFlight Availability
 on:
-  schedule:
-    - cron: "15,45 * * * *"
   workflow_run:
     workflows: ["TherDia - TestFlight"]
     types: [completed]
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - scripts/check_testflight_availability.py
-      - .github/workflows/testflight-availability.yml
 permissions:
   contents: write
 concurrency:
@@ -18,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     # Never trust uploads alone: query Apple's actual testable build status.
     steps:
