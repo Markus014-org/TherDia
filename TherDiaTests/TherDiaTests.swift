@@ -68,7 +68,9 @@ final class TherDiaTests: XCTestCase {
         let oldRecord = DayRecord(fields: [
             DiaryField.wellbeing.rawValue: revision(try DiaryCodec.encode(Wellbeing.bad), at: 20)
         ])
-        let oldDraft = oldRecord.draft()
+        var oldDraft = oldRecord.draft()
+        // The default empty medication input is not a recorded dose.
+        oldDraft.normalize()
         XCTAssertEqual(oldDraft.wellbeingEntries.count, 1)
         XCTAssertEqual(oldDraft.wellbeingEntries[0].value, .bad)
         XCTAssertNil(oldDraft.wellbeingEntries[0].time)
