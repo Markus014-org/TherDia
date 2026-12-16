@@ -535,7 +535,6 @@ struct DiaryEditorView: View {
         if !medication.times.isEmpty { return medication.times }
         return model.defaultBase.items.first(where: {
             $0.name.compare(medication.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-                && $0.quantity == medication.quantity
         })?.times ?? []
     }
 
