@@ -148,6 +148,14 @@ enum ImpactAnalysisData {
                 ?? start.addingTimeInterval(daySeconds)
             let baseline = Double(day.draft.wellbeing.score)
             var changes: [Anchor] = []
+            let entries = day.draft.wellbeingEntries
+            // Extra wellbeing observations carry their own HH:mm timestamps.
+            // Legacy single-value days keep the original historical anchor.
+            for entry in entries.dropFirst() {
+                if let at = intakeDate(entry.time, on: start) {
+                    changes.append(Anchor(time: at, value: Double(entry.value.score)))
+                }
+            }
             for medication in day.draft.rescueMedication.items {
                 guard let after = medication.wellbeingAfter,
                       let taken = intakeDate(medication.time, on: start),
@@ -172,7 +180,11 @@ enum ImpactAnalysisData {
             } else {
                 initialTime = calendar.date(byAdding: .hour, value: 12, to: start) ?? start
             }
-            anchors.append(Anchor(time: initialTime, value: baseline))
+            if let recorded = intakeDate(entries.first?.time, on: start) {
+                anchors.append(Anchor(time: recorded, value: baseline))
+            } else {
+                anchors.append(Anchor(time: initialTime, value: baseline))
+            }
             anchors += ordered
             boundaries.append(start)
             boundaries.append(tomorrow)
