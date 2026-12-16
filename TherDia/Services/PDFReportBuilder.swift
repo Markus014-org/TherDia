@@ -384,6 +384,22 @@ enum PDFReportBuilder {
                             if field == .injuries && !options.parts.contains(.legacyInjuries) { continue }
                             if let raw = day.record.field(field)?.value {
                                 var value = FieldDescription.describe(field, json: raw)
+                                if field == .wellbeingDetails {
+                                    // Never expose sensitive free-text notes when
+                                    // users explicitly excluded notes from a PDF.
+                                    let entries = day.draft.wellbeingEntries
+                                    if entries.isEmpty { continue }
+                                    line("Befindens-Einträge:", indent: 12)
+                                    for (index, entry) in entries.enumerated() {
+                                        var detail = "\(index + 1). " + entry.value.title
+                                        if let time = entry.time { detail += " · " + time + " Uhr" }
+                                        line(detail, indent: 20)
+                                        if options.showNotes && !entry.notes.isEmpty {
+                                            line("Mögliche Ursache/Beschreibung: " + entry.notes, indent: 27)
+                                        }
+                                    }
+                                    continue
+                                }
                                 if field == .rescueMedication {
                                     let medications = day.draft.rescueMedication.items
                                     if medications.isEmpty {
