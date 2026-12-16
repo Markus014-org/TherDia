@@ -53,28 +53,22 @@ struct DiaryEditorView: View {
                             .font(.footnote).foregroundStyle(TherDiaTheme.accent)
                     }
 
-                    SectionCard("Tagesbefinden") {
-                        HStack(spacing: 10) {
-                            QualityDot(quality: draft.wellbeing, size: 23)
-                            Text(draft.wellbeing.title).font(.title3.bold())
+                    SectionCard("Tagesbefinden", subtitle: "Weitere Bewertungen und Beschreibungen sind optional") {
+                        ForEach(draft.wellbeingEntries.indices, id: \.self) { index in
+                            wellbeingEntryEditor(index: index)
+                            if index < draft.wellbeingEntries.count - 1 { Divider() }
                         }
-                        Slider(value: Binding(get: { Double(draft.wellbeing.rawValue) }, set: {
-                            draft.wellbeing = Wellbeing(rawValue: Int($0.rounded())) ?? .fairlyGood
-                        }), in: 0...4, step: 1)
-                            .tint(TherDiaTheme.quality(draft.wellbeing))
-                            .accessibilityLabel("Befinden")
-                        HStack {
-                            ForEach(Wellbeing.allCases) { value in
-                                QualityDot(quality: value, size: draft.wellbeing == value ? 19 : 13)
-                                    .frame(maxWidth: .infinity)
-                                    .onTapGesture { draft.wellbeing = value }
-                            }
+                        Button {
+                            draft.wellbeingEntries.append(
+                                WellbeingEntry(value: draft.wellbeing))
+                            savedMessage = false
+                        } label: {
+                            Label("Weiteres Tagesbefinden hinzufügen", systemImage: "plus.circle.fill")
                         }
-                        HStack {
-                            Text("Gut")
-                            Spacer()
-                            Text("Extrem schlecht")
-                        }.font(.caption).foregroundStyle(.secondary)
+                        if draft.wellbeingEntries.count > 1 {
+                            Text("Bei mehreren Einträgen muss jeder Eintrag eine Uhrzeit haben. Beschreibungen bleiben freiwillig.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
 
                     SectionCard("Basis-Medikation", subtitle: "Vorausgefüllt aus den Einstellungen, täglich anpassbar") {
@@ -91,6 +85,13 @@ struct DiaryEditorView: View {
                                     draft.baseMedication.items.remove(at: index)
                                 } label: { Image(systemName: "minus.circle.fill") }
                                     .accessibilityLabel("Medikament entfernen")
+                            }
+                            let times = baseMedicationTimes(for: draft.baseMedication.items[index])
+                            if !times.isEmpty {
+                                Text("Einnahmezeit" + (times.count == 1 ? ": " : "en: ") +
+                                     times.map { $0 + " Uhr" }.joined(separator: " · "))
+                                    .font(.subheadline)
+                                    .foregroundStyle(TherDiaTheme.ink)
                             }
                         }
                         Button {
@@ -478,6 +479,64 @@ struct DiaryEditorView: View {
         }
         Label("Im Bericht mit blauem Punkt markiert", systemImage: "circle.fill")
             .foregroundStyle(.blue).font(.caption)
+    }
+
+    @ViewBuilder private func wellbeingEntryEditor(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Befinden \(index + 1)").font(.subheadline.bold())
+                Spacer()
+                if index > 0 {
+                    Button(role: .destructive) {
+                        draft.wellbeingEntries.remove(at: index)
+                        savedMessage = false
+                    } label: {
+                        Label("Entfernen", systemImage: "minus.circle.fill")
+                    }
+                    .font(.caption)
+                }
+            }
+            WellbeingControl(
+                value: $draft.wellbeingEntries[index].value,
+                label: "Tagesbefinden \(index + 1)")
+            if draft.wellbeingEntries.count > 1 || draft.wellbeingEntries[index].time != nil {
+                DatePicker("Uhrzeit des Befindens", selection: Binding(
+                    get: { rescueTimeDate(draft.wellbeingEntries[index].time) },
+                    set: { draft.wellbeingEntries[index].time = rescueTimeString($0) }
+                ), displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(height: 145)
+                    .clipped()
+                if draft.wellbeingEntries[index].time == nil {
+                    Button("Angezeigte Uhrzeit übernehmen") {
+                        draft.wellbeingEntries[index].time = rescueTimeString(Date())
+                    }
+                    .font(.subheadline)
+                } else {
+                    HStack {
+                        Text("Uhrzeit: \(draft.wellbeingEntries[index].time ?? "") Uhr")
+                        Spacer()
+                        if draft.wellbeingEntries.count == 1 {
+                            Button("Löschen") { draft.wellbeingEntries[index].time = nil }
+                        }
+                    }
+                    .font(.subheadline)
+                }
+            }
+            TextField("Mögliche Ursache/Beschreibung (optional)",
+                      text: $draft.wellbeingEntries[index].notes, axis: .vertical)
+                .lineLimit(2...5)
+                .textFieldStyle(.roundedBorder)
+        }
+    }
+
+    private func baseMedicationTimes(for medication: Medication) -> [String] {
+        if !medication.times.isEmpty { return medication.times }
+        return model.defaultBase.items.first(where: {
+            $0.name.compare(medication.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                && $0.quantity == medication.quantity
+        })?.times ?? []
     }
 
     private func rescueTimeDate(_ time: String?) -> Date {
