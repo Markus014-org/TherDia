@@ -15,6 +15,51 @@ struct SettingsView: View {
     @State private var showReconnect = false
     @Environment(\.openURL) private var openURL
 
+    @ViewBuilder private func baseIntakeTimeEditor(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(base.items[index].times.indices, id: \.self) { timeIndex in
+                HStack {
+                    DatePicker("Einnahme \(timeIndex + 1)", selection: Binding(
+                        get: { medicationTimeDate(base.items[index].times[timeIndex]) },
+                        set: { base.items[index].times[timeIndex] = medicationTimeString($0) }
+                    ), displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.compact)
+                    Button(role: .destructive) {
+                        base.items[index].times.remove(at: timeIndex)
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                    }
+                    .accessibilityLabel("Einnahmezeit entfernen")
+                }
+            }
+            Button {
+                base.items[index].times.append(medicationTimeString(Date()))
+            } label: {
+                Label("Einnahmezeit hinzufügen", systemImage: "plus.circle")
+            }
+            .font(.subheadline)
+            if base.items[index].times.isEmpty {
+                Text("Keine Einnahmezeit festgelegt")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.leading, 5)
+    }
+
+    private func medicationTimeDate(_ text: String) -> Date {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "de_DE")
+        fmt.dateFormat = "HH:mm"
+        return fmt.date(from: text) ?? Date()
+    }
+
+    private func medicationTimeString(_ date: Date) -> String {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "de_DE")
+        fmt.dateFormat = "HH:mm"
+        return fmt.string(from: date)
+    }
+
     private func previewReminderTone() {
         let selected = reminderSettings.tone
         guard let sound = selected.soundName,
@@ -76,6 +121,7 @@ struct SettingsView: View {
                                 } label: { Image(systemName: "minus.circle.fill") }
                                 .accessibilityLabel("Medikament entfernen")
                             }
+                            baseIntakeTimeEditor(index: index)
                         }
                         Button { base.items.append(Medication()) } label: {
                             Label("Weiteres Medikament", systemImage: "plus.circle.fill")
@@ -96,6 +142,12 @@ struct SettingsView: View {
                             !$0.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         }) else {
                             model.errorMessage = "Bitte bei jedem Basis-Medikament eine Bezeichnung und Menge angeben."
+                            return
+                        }
+                        guard base.items.allSatisfy({ item in
+                            item.times.allSatisfy { DayDraft.validTime($0) }
+                        }) else {
+                            model.errorMessage = "Bitte gültige Uhrzeiten der Basismedikation eingeben."
                             return
                         }
                         model.updateDefaults(base: base, rescue: rescue)
