@@ -368,7 +368,7 @@ struct DayDraft: Equatable {
         if wellbeingEntries.count > 1 {
             for (index, entry) in wellbeingEntries.enumerated() {
                 guard let time = entry.time, Self.validTime(time) else {
-                    return "Bitte für jeden Befindenseintrag eine Uhrzeit auswählen (Eintrag \\(index + 1))."
+                    return "Bitte für jeden Befindenseintrag eine Uhrzeit auswählen (Eintrag \(index + 1))."
                 }
             }
         } else if let time = wellbeingEntries.first?.time, !Self.validTime(time) {
@@ -543,7 +543,7 @@ enum FieldDescription {
         case .wellbeingDetails:
             guard let entries = DiaryCodec.decode([WellbeingEntry].self, json) else { return "Unbekannt" }
             return entries.enumerated().map { index, item in
-                "\\(index + 1). " + item.value.title +
+                "\(index + 1). " + item.value.title +
                 (item.time.map { " · " + $0 + " Uhr" } ?? "") +
                 (item.notes.isEmpty ? "" : " · " + item.notes)
             }.joined(separator: "; ")
