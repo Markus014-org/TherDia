@@ -105,7 +105,7 @@ struct InformationView: View {
                      icon: "calendar")
             Divider()
             HelpLine("Tagesbefinden",
-                     "Bewege den farbigen Schieberegler zwischen Gut (grün), Mittelgut (gelb), Mittelschlecht (orange), Schlecht (rot) und Extrem schlecht (dunkelrot). In den Berichten kennzeichnet ein farbiger Punkt den Tag.",
+                     "Wähle die Tagesbewertung über den farbigen Regler und ergänze optional „Mögliche Ursache/Beschreibung“. Mit „Weiteres Tagesbefinden hinzufügen“ können mehrere Bewertungen mit je eigenem optionalem Text gespeichert werden. Bei zwei oder mehr Bewertungen benötigt jede eine Uhrzeit (Wheel-Picker), auch der erste Eintrag. Bestehende Einzelbewertungen ohne Uhrzeit bleiben erhalten. Die Auswertung nutzt die zeitbezogenen Werte.",
                      icon: "slider.horizontal.3")
             Divider()
             HelpLine("Änderungen an älteren Tagen",
@@ -140,7 +140,7 @@ struct InformationView: View {
     private var dailyCategories: some View {
         SectionCard("3 · Alle Tagebuch-Kategorien") {
             HelpLine("Basis-Medikation",
-                     "Art und Menge stehen jeweils in einer Zeile. Über „Medikament hinzufügen“ lassen sich weitere Präparate erfassen. Du kannst alle Präparate entfernen, um für diesen Tag ausdrücklich keine Basismedikation zu dokumentieren; die Auswertung berücksichtigt dann den verzögerten Abfall der Referenzkurve.",
+                     "In „Einstellungen“ können zu jedem Basis-Medikament neben Art und Menge auch beliebig viele Einnahmezeiten (z. B. 08:00, 12:00, 18:00 Uhr) hinterlegt werden. Die voreingestellten Zeiten erscheinen im Tagebuch unter der jeweiligen Medikation. Weitere Medikamente kannst du hinzufügen oder alle entfernen, um einen Tag ohne Basismedikation zu dokumentieren.",
                      icon: "pills")
             Divider()
             HelpLine("Notmedikation",
@@ -160,7 +160,7 @@ struct InformationView: View {
                      icon: "person.crop.rectangle")
             Divider()
             HelpLine("Unternehmungen",
-                     "Notiere eine Aktivität und wähle optional eine Uhrzeit über den iOS-Wheel-Picker. Erst bei Auswahl oder Übernahme wird die Uhrzeit gespeichert; sie kann auch wieder gelöscht werden. Falls die Unternehmung das Wohlbefinden beeinflusst hat, wähle die Bewertung über den farbigen Schieberegler und ergänze bei Bedarf einen Text.",
+                     "Notiere optional, was du unternommen hast, und wähle bei Bedarf die Uhrzeit über den iOS-Wheel-Picker. Die Beschreibung der Aktivität ist nicht verpflichtend und blockiert die Speicherung nicht mehr. Die Uhrzeit kann auch wieder gelöscht werden. Falls sich das Befinden verändert hat, kannst du eine Bewertung und zusätzliche Anmerkung erfassen.",
                      icon: "figure.walk")
             Divider()
             HelpLine("Begegnungen",
@@ -252,7 +252,7 @@ struct InformationView: View {
                      icon: "chart.xyaxis.line")
             Divider()
             HelpLine("Farbiger Befindensverlauf",
-                     "Die Befindenskurve verläuft sinusähnlich und hat an den erfassten Befindenswerten kurze waagerechte Abschnitte mit weichen Übergängen. Ohne Befindensänderung liegt der Tages-Scheitelpunkt um 12 Uhr; bei Änderungen liegt er zwischen 08 Uhr und der ersten Änderung. Eine Bewertung nach Notmedikation wird zwei Stunden nach der Einnahme berücksichtigt. Bei Unternehmungen zählt die erfasste Uhrzeit, ohne Zeitangabe wird 14 Uhr verwendet. Die dickere Linie behält die bekannten Qualitätsfarben mit weichen Farbverläufen.",
+                     "Die Befindenskurve verläuft sinusähnlich mit kurzen waagerechten Abschnitten und weichen Übergängen. Weitere Befindensbewertungen werden zu ihren ausdrücklich eingetragenen Uhrzeiten berücksichtigt. Ohne neue Uhrzeit bleibt die bisherige Tageswert-Logik erhalten (Tages-Scheitelpunkt 12 Uhr beziehungsweise vor der ersten Änderung). Bewertungen nach Notmedikation folgen zwei Stunden nach der Einnahme; Unternehmungen ohne Uhrzeit liegen um 14 Uhr. Die Kurve bleibt mehrfarbig.",
                      icon: "heart.fill")
             Divider()
             HelpLine("Schematischer Verlauf der Basismedikation",
