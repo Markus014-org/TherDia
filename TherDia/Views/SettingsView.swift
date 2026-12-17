@@ -3,6 +3,14 @@ import AVFoundation
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @Binding var selectedTab: MainTab
+
+    private enum EditableField: Hashable {
+        case dropboxCode, baseName(Int), baseAmount(Int), rescueName, rescueAmount
+    }
+
+    @FocusState private var focusedField: EditableField?
+    @State private var showLeaveConfirmation = false
     @ObservedObject private var reminderManager = ReminderManager.shared
     @State private var reminderSettings = ReminderSettings()
     @State private var reminderWheel = Date()
@@ -17,6 +25,23 @@ struct SettingsView: View {
     @State private var authCode = ""
     @State private var showReconnect = false
     @Environment(\.openURL) private var openURL
+
+    static func hasUnsavedMedicationChanges(base: MedicationList, rescue: Medication,
+                                            loadedBase: MedicationList, loadedRescue: Medication) -> Bool {
+        base != loadedBase || rescue != loadedRescue
+    }
+
+    private func leaveSettings() {
+        // The tab bar may be obscured by the keyboard. This navigation action
+        // is always visible in the top navigation bar.
+        focusedField = nil
+        if Self.hasUnsavedMedicationChanges(base: base, rescue: rescue,
+                                           loadedBase: loadedBase, loadedRescue: loadedRescue) {
+            showLeaveConfirmation = true
+        } else {
+            selectedTab = .diary
+        }
+    }
 
     @ViewBuilder private func baseIntakeTimeEditor(index: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -103,6 +128,9 @@ struct SettingsView: View {
                             TextField("Einmalcode aus Dropbox", text: $authCode)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .textFieldStyle(.roundedBorder)
+                                .focused($focusedField, equals: .dropboxCode)
+                                .submitLabel(.done)
+                                .onSubmit { focusedField = nil }
                             Button("Neuen Code bestätigen") {
                                 Task {
                                     await model.completeDropboxLogin(code: authCode)
@@ -116,17 +144,27 @@ struct SettingsView: View {
                             HStack(spacing: 7) {
                                 TextField("Medikament", text: $base.items[index].name)
                                     .textFieldStyle(.roundedBorder)
+                                    .focused($focusedField, equals: .baseName(index))
+                                    .submitLabel(.done)
+                                    .onSubmit { focusedField = nil }
                                 TextField("Menge", text: $base.items[index].quantity)
                                     .textFieldStyle(.roundedBorder)
                                     .frame(width: 110)
+                                    .focused($focusedField, equals: .baseAmount(index))
+                                    .submitLabel(.done)
+                                    .onSubmit { focusedField = nil }
                                 Button(role: .destructive) {
+                                    focusedField = nil
                                     base.items.remove(at: index)
                                 } label: { Image(systemName: "minus.circle.fill") }
                                 .accessibilityLabel("Medikament entfernen")
                             }
                             baseIntakeTimeEditor(index: index)
                         }
-                        Button { base.items.append(Medication()) } label: {
+                        Button {
+                            focusedField = nil
+                            base.items.append(Medication())
+                        } label: {
                             Label("Weiteres Medikament", systemImage: "plus.circle.fill")
                         }
                     }
@@ -134,12 +172,19 @@ struct SettingsView: View {
                         HStack(spacing: 8) {
                             TextField("Medikament", text: $rescue.name)
                                 .textFieldStyle(.roundedBorder)
+                                .focused($focusedField, equals: .rescueName)
+                                .submitLabel(.done)
+                                .onSubmit { focusedField = nil }
                             TextField("Menge", text: $rescue.quantity)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 110)
+                                .focused($focusedField, equals: .rescueAmount)
+                                .submitLabel(.done)
+                                .onSubmit { focusedField = nil }
                         }
                     }
                     PrimaryAction(title: "Voreinstellungen speichern") {
+                        focusedField = nil
                         guard !base.items.isEmpty && base.items.allSatisfy({
                             !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                             !$0.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -243,8 +288,22 @@ struct SettingsView: View {
                 .padding(16)
             }
             .background(TherDiaTheme.canvas)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: leaveSettings) {
+                        Label("Tagebuch", systemImage: "chevron.left")
+                    }
+                    .accessibilityLabel("Einstellungen verlassen und zum Tagebuch wechseln")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fertig") { focusedField = nil }
+                        .accessibilityLabel("Tastatur schließen")
+                }
+            }
             .onAppear {
                 base = model.defaultBase
                 rescue = model.defaultRescue
@@ -269,6 +328,16 @@ struct SettingsView: View {
                     loadedRescue = latest
                     savedDefaults = false
                 }
+            }
+            .onDisappear { focusedField = nil }
+            .alert("Änderungen noch nicht gespeichert", isPresented: $showLeaveConfirmation) {
+                Button("Ohne Speichern zum Tagebuch", role: .destructive) {
+                    focusedField = nil
+                    selectedTab = .diary
+                }
+                Button("Weiter bearbeiten", role: .cancel) {}
+            } message: {
+                Text("Du hast die Medikamenten-Voreinstellungen geändert, aber noch nicht gespeichert. Möchtest du die Änderungen verwerfen?")
             }
             .confirmationDialog("Gerät zurücksetzen?", isPresented: $showReset, titleVisibility: .visible) {
                 Button("Lokale Daten und Zugang löschen", role: .destructive) { model.resetThisDevice() }
