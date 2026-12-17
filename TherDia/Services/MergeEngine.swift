@@ -18,6 +18,8 @@ struct MergePlan {
 }
 
 enum MergeEngine {
+    static let sharedSettingsKey = "@shared-medication-settings"
+
     // Deterministic tie-breaker protects replicas against identical clocks.
     static func isNewer(_ a: FieldRevision, than b: FieldRevision) -> Bool {
         if a.timestamp != b.timestamp { return a.timestamp > b.timestamp }
@@ -46,6 +48,25 @@ enum MergeEngine {
             }
             merged.days[day] = result
         }
+        // Medication defaults live inside the same encrypted database but
+        // are independent of any diary day. Concurrent conflicting edits
+        // require the same explicit per-field approval as diary entries.
+        for (key, localField) in local.sharedSettings {
+            guard let remoteField = merged.sharedSettings[key] else {
+                merged.sharedSettings[key] = localField
+                continue
+            }
+            if remoteField.changeID == localField.changeID { continue }
+            if remoteField.value == localField.value {
+                merged.sharedSettings[key] = isNewer(localField, than: remoteField)
+                    ? localField : remoteField
+                continue
+            }
+            guard let field = DiaryField(rawValue: key),
+                  field == .sharedBaseMedication || field == .sharedRescueMedication else { continue }
+            conflicts.append(SyncConflict(dayKey: sharedSettingsKey,
+                                          field: field, local: localField, remote: remoteField))
+        }
         conflicts.sort { a, b in
             if a.dayKey != b.dayKey { return a.dayKey > b.dayKey }
             return a.field.rawValue < b.field.rawValue
@@ -59,6 +80,18 @@ enum MergeEngine {
     static func resolve(_ plan: MergePlan, acceptNewer: Set<String>, deviceID: String, now: Date = .now) -> DiaryDatabase {
         var result = plan.merged
         for conflict in plan.conflicts {
+            if conflict.dayKey == sharedSettingsKey {
+                if acceptNewer.contains(conflict.id) {
+                    result.sharedSettings[conflict.field.rawValue] = conflict.newer
+                } else {
+                    var chosen = conflict.older
+                    chosen.timestamp = max(now, conflict.newer.timestamp.addingTimeInterval(0.001))
+                    chosen.deviceID = deviceID
+                    chosen.changeID = UUID().uuidString
+                    result.sharedSettings[conflict.field.rawValue] = chosen
+                }
+                continue
+            }
             var day = result.days[conflict.dayKey] ?? DayRecord()
             if acceptNewer.contains(conflict.id) {
                 day.fields[conflict.field.rawValue] = conflict.newer
