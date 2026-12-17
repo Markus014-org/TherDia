@@ -8,6 +8,27 @@ final class TherDiaTests: XCTestCase {
                       deviceID: device, changeID: UUID().uuidString)
     }
 
+    func testSettingsExitDetectsUnsavedMedicationChanges() {
+        let baseline = MedicationList(items: [
+            Medication(name: "Basis", quantity: "5 mg", times: ["08:00", "18:00"])
+        ])
+        let rescue = Medication(name: "Notfall", quantity: "2 mg")
+        XCTAssertFalse(SettingsView.hasUnsavedMedicationChanges(
+            base: baseline, rescue: rescue,
+            loadedBase: baseline, loadedRescue: rescue))
+
+        var updatedBase = baseline
+        updatedBase.items[0].times.append("12:00")
+        XCTAssertTrue(SettingsView.hasUnsavedMedicationChanges(
+            base: updatedBase, rescue: rescue,
+            loadedBase: baseline, loadedRescue: rescue))
+
+        XCTAssertTrue(SettingsView.hasUnsavedMedicationChanges(
+            base: baseline,
+            rescue: Medication(name: "Notfall", quantity: "3 mg"),
+            loadedBase: baseline, loadedRescue: rescue))
+    }
+
     func testDifferentFieldsMergeWithoutConflict() {
         var local = DiaryDatabase()
         var remote = DiaryDatabase()
