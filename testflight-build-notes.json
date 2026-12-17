@@ -1,9 +1,8 @@
 {
   "availableVersion": "1.0.0",
-  "availableBuild": "20",
+  "availableBuild": "21",
   "releaseHighlights": [
-    "Update release highlights for TestFlight build 19",
-    "Check TestFlight availability only after successful processed upload",
-    "Tagebuch: Befindenseinträge mit Zeit/Notiz, Basis-Einnahmezeiten und Unternehmung speichern (#12)"
+    "Update release highlights for TestFlight build 20",
+    "Merge pull request #13 from Markus014-org/fix-settings-keyboard-dismiss-navigation-dec2026"
   ]
 }
