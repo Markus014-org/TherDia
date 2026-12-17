@@ -55,6 +55,7 @@ final class AppModel: ObservableObject {
         guard let password = KeychainStore.load("encryption-password") else { return }
         do {
             database = try localStore.read(password: password)
+            refreshSharedDefaults(from: database)
             isReady = true
             syncStatus = connected ? "Lokal geladen · Dropbox wird abgeglichen" : "Offline · Dropbox nicht verbunden"
             if connected { await sync() }
@@ -95,6 +96,7 @@ final class AppModel: ObservableObject {
             defaults.set(clean, forKey: "cloudPath")
             defaults.set(createNew ? "create" : "join", forKey: "cloudMode")
             database = try localStore.read(password: password)
+            refreshSharedDefaults(from: database)
             isReady = true
             await sync()
             // First-time setup may have entered a wrong path or passphrase.
@@ -105,13 +107,105 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func updateDefaults(base: MedicationList, rescue: Medication) {
+    /// Save defaults as individually versioned fields in the same encrypted
+    /// local database that is synchronized to the shared Dropbox file.
+    /// Expected values prevent overwriting a remote update while a settings
+    /// form is open on another screen.
+    @discardableResult
+    func updateDefaults(base: MedicationList, rescue: Medication,
+                        expectedBase: MedicationList, expectedRescue: Medication) -> Bool {
+        guard canEdit else {
+            errorMessage = "Bitte die Synchronisation oder Konfliktprüfung abschließen, bevor du Voreinstellungen änderst."
+            return false
+        }
+        guard expectedBase == defaultBase && expectedRescue == defaultRescue else {
+            errorMessage = "Die gemeinsamen Medikamenten-Voreinstellungen wurden auf einem anderen Gerät geändert. Bitte die aktuellen Werte prüfen und danach erneut speichern."
+            return false
+        }
+        let baseValid = !base.items.isEmpty && base.items.allSatisfy {
+            !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !$0.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            $0.times.allSatisfy { DayDraft.validTime($0) }
+        }
+        guard baseValid else {
+            errorMessage = "Bitte alle Basis-Medikamente und ihre Einnahmezeiten vollständig und korrekt angeben."
+            return false
+        }
         do {
-            try KeychainStore.save(try DiaryCodec.encode(base), for: "default-base")
-            try KeychainStore.save(try DiaryCodec.encode(rescue), for: "default-rescue")
-            defaultBase = base
-            defaultRescue = rescue
-        } catch { errorMessage = error.localizedDescription }
+            var updated = database
+            if base != defaultBase {
+                let key = DiaryField.sharedBaseMedication.rawValue
+                updated.sharedSettings[key] = revisedValue(try DiaryCodec.encode(base),
+                    previous: updated.sharedSettings[key])
+            }
+            if rescue != defaultRescue {
+                let key = DiaryField.sharedRescueMedication.rawValue
+                updated.sharedSettings[key] = revisedValue(try DiaryCodec.encode(rescue),
+                    previous: updated.sharedSettings[key])
+            }
+            guard updated != database else { return true }
+            try localStore.write(updated, password: passwordOrThrow())
+            database = updated
+            refreshSharedDefaults(from: updated)
+            generation += 1
+            syncStatus = "Gemeinsame Voreinstellungen lokal verschlüsselt gespeichert · Dropbox-Abgleich ausstehend"
+            if connected && connectivity.isConnected { Task { await self.sync() } }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    private func revisedValue(_ value: String, previous: FieldRevision?) -> FieldRevision {
+        let timestamp = max(.now, max(lastChangeTime.addingTimeInterval(0.002),
+                                       previous?.timestamp.addingTimeInterval(0.002) ?? .distantPast))
+        lastChangeTime = timestamp
+        return FieldRevision(value: value, timestamp: timestamp,
+                             deviceID: deviceID, changeID: UUID().uuidString)
+    }
+
+    private func refreshSharedDefaults(from content: DiaryDatabase) {
+        if let base = content.sharedSettings[DiaryField.sharedBaseMedication.rawValue],
+           let decoded = DiaryCodec.decode(MedicationList.self, base.value) {
+            defaultBase = decoded
+            KeychainStore.delete("default-base")
+        }
+        if let rescue = content.sharedSettings[DiaryField.sharedRescueMedication.rawValue],
+           let decoded = DiaryCodec.decode(Medication.self, rescue.value) {
+            defaultRescue = decoded
+            KeychainStore.delete("default-rescue")
+        }
+    }
+
+    /// Migrate legacy Keychain-only presets only when neither local nor
+    /// remote encrypted database has a shared value. A remote shared value
+    /// always has priority over old device-only settings.
+    private func withLegacyDefaults(_ content: DiaryDatabase,
+                                    remote: DiaryDatabase?) throws -> DiaryDatabase {
+        var result = content
+        let baseKey = DiaryField.sharedBaseMedication.rawValue
+        if result.sharedSettings[baseKey] == nil,
+           remote?.sharedSettings[baseKey] == nil,
+           let json = KeychainStore.load("default-base"),
+           let legacy = DiaryCodec.decode(MedicationList.self, json),
+           !legacy.items.isEmpty && legacy.items.allSatisfy({
+               !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+               !$0.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+               $0.times.allSatisfy { DayDraft.validTime($0) }
+           }) {
+            result.sharedSettings[baseKey] = revisedValue(try DiaryCodec.encode(legacy), previous: nil)
+        }
+        let rescueKey = DiaryField.sharedRescueMedication.rawValue
+        if result.sharedSettings[rescueKey] == nil,
+           remote?.sharedSettings[rescueKey] == nil,
+           let json = KeychainStore.load("default-rescue"),
+           let legacy = DiaryCodec.decode(Medication.self, json),
+           !legacy.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !legacy.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            result.sharedSettings[rescueKey] = revisedValue(try DiaryCodec.encode(legacy), previous: nil)
+        }
+        return result
     }
 
     func draft(for date: Date) -> DayDraft {
@@ -172,9 +266,13 @@ final class AppModel: ObservableObject {
             let password = try passwordOrThrow()
             for _ in 0..<5 {
                 let capturedGeneration = generation
-                let snapshot = database
+                let current = database
                 let remote = try await dropbox.download(path: cloudPath)
                 if capturedGeneration != generation { continue }
+                // Validate/decrypt remote state before considering migration,
+                // to avoid promoting stale local settings over shared ones.
+                let remoteDatabase = try remote.map { try CryptoBox.decrypt($0.bytes, password: password) }
+                let snapshot = try withLegacyDefaults(current, remote: remoteDatabase)
 
                 if remote == nil {
                     guard cloudMode == "create" else {
@@ -195,7 +293,7 @@ final class AppModel: ObservableObject {
                 if cloudMode == "create" {
                     throw AppError.network("Unter diesem Pfad existiert bereits eine Datenbank. Bitte 'Bestehende öffnen' wählen, statt sie zu ersetzen.")
                 }
-                let remoteDatabase = try CryptoBox.decrypt(remote.bytes, password: password)
+                guard let remoteDatabase else { continue }
                 let plan = MergeEngine.plan(local: snapshot, remote: remoteDatabase)
                 if capturedGeneration != generation { continue }
                 if !plan.conflicts.isEmpty {
@@ -258,6 +356,7 @@ final class AppModel: ObservableObject {
     private func finishSync(_ content: DiaryDatabase, password: String) throws {
         try localStore.write(content, password: password)
         database = content
+        refreshSharedDefaults(from: content)
         generation += 1
         lastSync = .now
         defaults.set(lastSync, forKey: "lastSync")
