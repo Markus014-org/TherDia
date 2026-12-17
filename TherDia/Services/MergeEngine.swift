@@ -27,7 +27,8 @@ enum MergeEngine {
         return a.changeID > b.changeID
     }
 
-    static func plan(local: DiaryDatabase, remote: DiaryDatabase) -> MergePlan {
+    static func plan(local: DiaryDatabase, remote: DiaryDatabase,
+                     lastSyncedShared: [String: String] = [:]) -> MergePlan {
         var merged = remote
         var conflicts: [SyncConflict] = []
         for (day, localDay) in local.days {
@@ -61,6 +62,19 @@ enum MergeEngine {
                 merged.sharedSettings[key] = isNewer(localField, than: remoteField)
                     ? localField : remoteField
                 continue
+            }
+            // Standard sync: only the remote setting changed since the last
+            // successful shared snapshot, so adopt it silently. Likewise,
+            // upload local edits if the remote side stayed unchanged.
+            if let baselineID = lastSyncedShared[key] {
+                if localField.changeID == baselineID {
+                    merged.sharedSettings[key] = remoteField
+                    continue
+                }
+                if remoteField.changeID == baselineID {
+                    merged.sharedSettings[key] = localField
+                    continue
+                }
             }
             guard let field = DiaryField(rawValue: key),
                   field == .sharedBaseMedication || field == .sharedRescueMedication else { continue }
