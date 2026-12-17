@@ -42,6 +42,93 @@ final class TherDiaTests: XCTestCase {
                        Date(timeIntervalSince1970: 25))
     }
 
+    func testOldDiaryDatabaseDecodesWithoutSharedMedicationSettings() throws {
+        // Old encrypted archives have no "sharedSettings" key.
+        let json = #"{"schemaVersion":1,"days":{}}"#
+        let db = try XCTUnwrap(DiaryCodec.decode(DiaryDatabase.self, json))
+        XCTAssertTrue(db.sharedSettings.isEmpty)
+        XCTAssertTrue(db.isEmpty)
+        let roundTrip = try DiaryCodec.encode(db)
+        XCTAssertNotNil(DiaryCodec.decode(DiaryDatabase.self, roundTrip))
+    }
+
+    func testSharedMedicationDefaultsRoundTripInsideEncryptedDiary() throws {
+        let base = MedicationList(items: [Medication(
+            name: "Basis A", quantity: "5 mg", times: ["08:00", "12:00", "18:00"])])
+        let rescue = Medication(name: "Notfall B", quantity: "1 mg")
+        var db = DiaryDatabase()
+        db.days["2026-12-16"] = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision("0", at: 20)
+        ])
+        db.sharedSettings[DiaryField.sharedBaseMedication.rawValue] =
+            revision(try DiaryCodec.encode(base), at: 21)
+        db.sharedSettings[DiaryField.sharedRescueMedication.rawValue] =
+            revision(try DiaryCodec.encode(rescue), at: 22)
+        let encrypted = try CryptoBox.encrypt(db, password: "Testpassphrase für verschlüsseltes Tagebuch")
+        XCTAssertFalse(String(decoding: encrypted, as: UTF8.self).contains("Basis A"))
+        XCTAssertFalse(String(decoding: encrypted, as: UTF8.self).contains("Notfall B"))
+        let restored = try CryptoBox.decrypt(encrypted,
+            password: "Testpassphrase für verschlüsseltes Tagebuch")
+        XCTAssertEqual(restored, db)
+        let loadedBase = try XCTUnwrap(DiaryCodec.decode(
+            MedicationList.self, restored.sharedSettings[DiaryField.sharedBaseMedication.rawValue]?.value))
+        XCTAssertEqual(loadedBase.items[0].times, ["08:00", "12:00", "18:00"])
+        XCTAssertNotNil(restored.days["2026-12-16"])
+    }
+
+    func testSharedMedicationUpdatesFollowSameDiaryMergeWithoutOverwritingOtherDays() throws {
+        let baseline = revision(try DiaryCodec.encode(
+            MedicationList(items: [Medication(name: "Basis A", quantity: "5 mg")])), at: 10)
+        let changed = revision(try DiaryCodec.encode(
+            MedicationList(items: [Medication(name: "Basis A", quantity: "10 mg")])), at: 20, device: "B")
+        let rescue = revision(try DiaryCodec.encode(
+            Medication(name: "Notfall B", quantity: "1 mg")), at: 11)
+        var local = DiaryDatabase()
+        local.sharedSettings[DiaryField.sharedBaseMedication.rawValue] = baseline
+        local.sharedSettings[DiaryField.sharedRescueMedication.rawValue] = rescue
+        local.days["2026-12-15"] = DayRecord(fields: [
+            DiaryField.school.rawValue: revision("{}", at: 15)
+        ])
+        var remote = DiaryDatabase()
+        remote.sharedSettings[DiaryField.sharedBaseMedication.rawValue] = changed
+        remote.sharedSettings[DiaryField.sharedRescueMedication.rawValue] = rescue
+        remote.days["2026-12-16"] = DayRecord(fields: [
+            DiaryField.wellbeing.rawValue: revision("0", at: 16)
+        ])
+        let plan = MergeEngine.plan(
+            local: local, remote: remote,
+            lastSyncedShared: [DiaryField.sharedBaseMedication.rawValue: baseline.changeID])
+        XCTAssertTrue(plan.conflicts.isEmpty)
+        XCTAssertEqual(plan.merged.sharedSettings[DiaryField.sharedBaseMedication.rawValue], changed)
+        XCTAssertNotNil(plan.merged.days["2026-12-15"])
+        XCTAssertNotNil(plan.merged.days["2026-12-16"])
+    }
+
+    func testConcurrentSharedMedicationChangesRequirePerFieldApproval() throws {
+        let original = revision(try DiaryCodec.encode(
+            Medication(name: "Notfall", quantity: "1 mg")), at: 5)
+        let localEdit = revision(try DiaryCodec.encode(
+            Medication(name: "Notfall", quantity: "2 mg")), at: 10, device: "A")
+        let remoteEdit = revision(try DiaryCodec.encode(
+            Medication(name: "Notfall", quantity: "3 mg")), at: 12, device: "B")
+        let key = DiaryField.sharedRescueMedication.rawValue
+        let plan = MergeEngine.plan(
+            local: DiaryDatabase(sharedSettings: [key: localEdit]),
+            remote: DiaryDatabase(sharedSettings: [key: remoteEdit]),
+            lastSyncedShared: [key: original.changeID])
+        XCTAssertEqual(plan.conflicts.count, 1)
+        let conflict = try XCTUnwrap(plan.conflicts.first)
+        XCTAssertEqual(conflict.dayKey, MergeEngine.sharedSettingsKey)
+        XCTAssertEqual(conflict.field, .sharedRescueMedication)
+        let accepted = MergeEngine.resolve(
+            plan, acceptNewer: [conflict.id], deviceID: "A")
+        XCTAssertEqual(accepted.sharedSettings[key]?.value, remoteEdit.value)
+        let rejected = MergeEngine.resolve(
+            plan, acceptNewer: [], deviceID: "A", now: Date(timeIntervalSince1970: 20))
+        XCTAssertEqual(rejected.sharedSettings[key]?.value, localEdit.value)
+        XCTAssertNotEqual(rejected.sharedSettings[key]?.changeID, localEdit.changeID)
+    }
+
     func testEncryptionAndWrongPassword() throws {
         let sample = DiaryDatabase(days: ["2026-11-07": DayRecord(fields: [
             "people": revision(try DiaryCodec.encode(["Anna", "Ben"]), at: 20)
