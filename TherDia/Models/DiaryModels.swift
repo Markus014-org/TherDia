@@ -4,6 +4,10 @@ import Foundation
 // different questions on one day) without discarding either user's work.
 enum DiaryField: String, CaseIterable, Codable, Identifiable {
     case wellbeing, wellbeingDetails, baseMedication, rescueMedication, injuries, school, therapy, outing, people, peopleImpact, aggression, screenTime
+    case sharedBaseMedication, sharedRescueMedication
+    static var diaryFields: [DiaryField] {
+        allCases.filter { $0 != .sharedBaseMedication && $0 != .sharedRescueMedication }
+    }
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -11,6 +15,8 @@ enum DiaryField: String, CaseIterable, Codable, Identifiable {
         case .wellbeingDetails: return "Befindens-Einträge mit Uhrzeiten und Beschreibungen"
         case .baseMedication: return "Basis-Medikation"
         case .rescueMedication: return "Notmedikation"
+        case .sharedBaseMedication: return "Gemeinsame Voreinstellung Basis-Medikation"
+        case .sharedRescueMedication: return "Gemeinsame Voreinstellung Notmedikation"
         case .injuries: return "Verletzungen (ältere Einträge)"
         case .school: return "Schule"
         case .therapy: return "Therapie"
@@ -447,7 +453,25 @@ struct DayRecord: Codable, Equatable {
 struct DiaryDatabase: Codable, Equatable {
     var schemaVersion = 1
     var days: [String: DayRecord] = [:]
-    var isEmpty: Bool { days.values.allSatisfy { $0.fields.isEmpty } }
+    // Settings share the SAME encrypted diary file and field-based merge
+    // policy. This is intentionally separate from calendar day entries.
+    var sharedSettings: [String: FieldRevision] = [:]
+
+    init(schemaVersion: Int = 1, days: [String: DayRecord] = [:],
+         sharedSettings: [String: FieldRevision] = [:]) {
+        self.schemaVersion = schemaVersion
+        self.days = days
+        self.sharedSettings = sharedSettings
+    }
+
+    private enum CodingKeys: String, CodingKey { case schemaVersion, days, sharedSettings }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        days = try c.decodeIfPresent([String: DayRecord].self, forKey: .days) ?? [:]
+        sharedSettings = try c.decodeIfPresent([String: FieldRevision].self, forKey: .sharedSettings) ?? [:]
+    }
+    var isEmpty: Bool { sharedSettings.isEmpty && days.values.allSatisfy { $0.fields.isEmpty } }
 }
 
 enum DiaryCodec {
@@ -547,8 +571,10 @@ enum FieldDescription {
                 (item.time.map { " · " + $0 + " Uhr" } ?? "") +
                 (item.notes.isEmpty ? "" : " · " + item.notes)
             }.joined(separator: "; ")
-        case .baseMedication:
+        case .baseMedication, .sharedBaseMedication:
             return DiaryCodec.decode(MedicationList.self, json)?.summary.nilIfEmpty ?? "Keine Angabe"
+        case .sharedRescueMedication:
+            return DiaryCodec.decode(Medication.self, json)?.summary.nilIfEmpty ?? "Keine Angabe"
         case .rescueMedication:
             guard let value = DiaryCodec.decode(RescueMedicationList.self, json) else { return "Unbekannt" }
             return value.used ? "Ja · \(value.summary)" : "Nein"
