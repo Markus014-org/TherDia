@@ -380,7 +380,7 @@ enum PDFReportBuilder {
                         room(55)
                         line(day.date.formatted(date: .complete, time: .omitted),
                              font: .boldSystemFont(ofSize: 11), color: orange)
-                        for field in DiaryField.allCases {
+                        for field in DiaryField.diaryFields {
                             if field == .injuries && !options.parts.contains(.legacyInjuries) { continue }
                             if let raw = day.record.field(field)?.value {
                                 var value = FieldDescription.describe(field, json: raw)
