@@ -32,6 +32,9 @@ enum MergeEngine {
         var merged = remote
         var conflicts: [SyncConflict] = []
         for (day, localDay) in local.days {
+            // The reserved settings record uses its own merge below, with a
+            // common revision baseline and per-setting conflict approval.
+            if day == sharedSettingsKey { continue }
             var result = merged.days[day] ?? DayRecord()
             for (key, localField) in localDay.fields {
                 guard let remoteField = result.fields[key] else {
