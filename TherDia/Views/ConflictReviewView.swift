@@ -10,10 +10,12 @@ struct ConflictReviewView: View {
                 VStack(alignment: .leading, spacing: 15) {
                     Label("Änderungen benötigen deine Zustimmung", systemImage: "exclamationmark.shield")
                         .font(.headline).foregroundStyle(TherDiaTheme.ink)
-                    Text("Auf zwei Geräten wurde dasselbe Feld unterschiedlich gespeichert. Der jüngere Eintrag ist vorausgewählt, wird aber erst nach deiner Bestätigung übernommen.")
+                    Text("Auf zwei Geräten wurde dasselbe Tagebuchfeld oder eine gemeinsame Medikamenten-Voreinstellung unterschiedlich gespeichert. Der jüngere Stand ist vorausgewählt, wird aber erst nach deiner Bestätigung übernommen.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     ForEach(model.conflicts) { conflict in
-                        SectionCard("\(conflict.dayKey) · \(conflict.field.title)") {
+                        SectionCard(conflict.dayKey == MergeEngine.sharedSettingsKey
+                                    ? conflict.field.title
+                                    : "\(conflict.dayKey) · \(conflict.field.title)") {
                             HStack {
                                 Label("Älter", systemImage: "clock")
                                 Spacer()
