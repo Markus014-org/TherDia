@@ -451,17 +451,29 @@ struct DayRecord: Codable, Equatable {
 }
 
 struct DiaryDatabase: Codable, Equatable {
+    // A non-calendar key preserves medication settings in older TherDia builds:
+    // older diary decoders already round-trip unknown day keys and field names.
+    // PDF reports ignore it because it is not an ISO calendar date.
+    static let sharedSettingsDayKey = "@shared-medication-settings"
     var schemaVersion = 1
     var days: [String: DayRecord] = [:]
-    // Settings share the SAME encrypted diary file and field-based merge
-    // policy. This is intentionally separate from calendar day entries.
-    var sharedSettings: [String: FieldRevision] = [:]
+
+    var sharedSettings: [String: FieldRevision] {
+        get { days[Self.sharedSettingsDayKey]?.fields ?? [:] }
+        set {
+            if newValue.isEmpty {
+                days.removeValue(forKey: Self.sharedSettingsDayKey)
+            } else {
+                days[Self.sharedSettingsDayKey] = DayRecord(fields: newValue)
+            }
+        }
+    }
 
     init(schemaVersion: Int = 1, days: [String: DayRecord] = [:],
          sharedSettings: [String: FieldRevision] = [:]) {
         self.schemaVersion = schemaVersion
         self.days = days
-        self.sharedSettings = sharedSettings
+        if !sharedSettings.isEmpty { self.sharedSettings = sharedSettings }
     }
 
     private enum CodingKeys: String, CodingKey { case schemaVersion, days, sharedSettings }
@@ -469,9 +481,21 @@ struct DiaryDatabase: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         days = try c.decodeIfPresent([String: DayRecord].self, forKey: .days) ?? [:]
-        sharedSettings = try c.decodeIfPresent([String: FieldRevision].self, forKey: .sharedSettings) ?? [:]
+        // Also recognize transitional files from builds that used a separate
+        // top-level settings object; do not overwrite the canonical day key.
+        if days[Self.sharedSettingsDayKey] == nil,
+           let legacy = try c.decodeIfPresent([String: FieldRevision].self, forKey: .sharedSettings) {
+            sharedSettings = legacy
+        }
     }
-    var isEmpty: Bool { sharedSettings.isEmpty && days.values.allSatisfy { $0.fields.isEmpty } }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(schemaVersion, forKey: .schemaVersion)
+        try c.encode(days, forKey: .days)
+    }
+
+    var isEmpty: Bool { days.values.allSatisfy { $0.fields.isEmpty } }
 }
 
 enum DiaryCodec {
