@@ -93,7 +93,7 @@ struct InformationView: View {
                      icon: "key.fill")
             Divider()
             HelpLine("Medikamente voreinstellen",
-                     "Trage deine regelmäßig verwendeten Basis-Medikamente mit Name und Menge ein; du kannst beliebig viele hinzufügen. Notmedikation kann ebenfalls voreingestellt werden.",
+                     "Für eine neue Datenbank kannst du Basis- und Notmedikation voreinstellen. Die Angaben werden zusammen mit dem Tagebuch verschlüsselt in Dropbox gespeichert. Weitere Geräte übernehmen sie beim Öffnen der bestehenden Datenbank; bereits gespeicherte gemeinsame Werte werden dabei nicht überschrieben.",
                      icon: "pills.fill")
         }
     }
@@ -178,6 +178,10 @@ struct InformationView: View {
             HelpLine("Tag speichern",
                      "Tippe unten auf „Tag speichern“. Nach erfolgreichem lokalen Speichern zeigt TherDia eine Bestätigung. Der zusätzliche Synchronisationsstatus verrät dir, ob Dropbox schon abgeglichen wurde.",
                      icon: "checkmark.circle.fill")
+            Divider()
+            HelpLine("Gemeinsame Medikamenten-Voreinstellungen",
+                     "Basis-Medikation mit ihren Einnahmezeiten sowie die Standard-Notmedikation werden im selben AES-256-GCM-verschlüsselten Datenbestand wie das Tagebuch gespeichert und bei jedem Dropbox-Abgleich übertragen, auch wenn ein anderes Gerät nur einen Tagebucheintrag speichert. Auf allen verbundenen Geräten mit dem gleichen Dateipfad und der gleichen Passphrase gelten nach dem Abgleich dieselben Voreinstellungen. Bei widersprüchlichen parallelen Änderungen musst du wie beim Tagebuch eine Auswahl ausdrücklich bestätigen. Ältere lokale Voreinstellungen werden nur übernommen, wenn noch keine gemeinsamen Werte existieren. Gerätebezogene Erinnerungen bleiben lokal.",
+                     icon: "lock.shield")
             Divider()
             HelpLine("Ohne Internet",
                      "Nach der Ersteinrichtung kannst du die bereits lokal geladenen Einträge ansehen und neue Tage bearbeiten. Änderungen werden zunächst verschlüsselt auf dem iPhone gespeichert.",
