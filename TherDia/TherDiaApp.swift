@@ -36,7 +36,7 @@ struct TherDiaApp: App {
                         ReportsView(model: model)
                             .tag(MainTab.reports)
                             .tabItem { Label("Berichte", systemImage: "chart.pie.fill") }
-                        SettingsView(model: model)
+                        SettingsView(model: model, selectedTab: $selectedTab)
                             .tag(MainTab.settings)
                             .tabItem { Label("Einstellungen", systemImage: "gearshape.fill") }
                         AppMenuView(selectedTab: $selectedTab, selectedDate: $selectedDate, model: model, testFlightVersion: testFlightVersion)
