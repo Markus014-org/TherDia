@@ -30,6 +30,10 @@ final class AppModel: ObservableObject {
     private var pendingPlan: MergePlan?
     private var pendingRevision: String?
     private var pendingGeneration = 0
+    // Opaque revision IDs only, scoped to this shared diary path. No medication
+    // names, amounts, or other health data are stored in UserDefaults.
+    private var lastSyncedSharedRevisions: [String: String] = [:]
+    private var sharedRevisionKey: String { "TherDia.shared-revisions." + cloudPath }
 
     var cloudPath: String { defaults.string(forKey: "cloudPath") ?? "/TherDia/therdia.enc" }
     var cloudMode: String { defaults.string(forKey: "cloudMode") ?? "join" }
@@ -49,6 +53,7 @@ final class AppModel: ObservableObject {
             defaultRescue = DiaryCodec.decode(Medication.self, json) ?? Medication()
         }
         lastSync = defaults.object(forKey: "lastSync") as? Date
+        lastSyncedSharedRevisions = defaults.dictionary(forKey: sharedRevisionKey) as? [String: String] ?? [:]
     }
 
     func bootstrap() async {
@@ -95,6 +100,7 @@ final class AppModel: ObservableObject {
             try KeychainStore.save(password, for: "encryption-password")
             defaults.set(clean, forKey: "cloudPath")
             defaults.set(createNew ? "create" : "join", forKey: "cloudMode")
+            lastSyncedSharedRevisions = defaults.dictionary(forKey: sharedRevisionKey) as? [String: String] ?? [:]
             database = try localStore.read(password: password)
             refreshSharedDefaults(from: database)
             isReady = true
@@ -133,12 +139,14 @@ final class AppModel: ObservableObject {
         }
         do {
             var updated = database
-            if base != defaultBase {
+            if base != defaultBase ||
+                updated.sharedSettings[DiaryField.sharedBaseMedication.rawValue] == nil {
                 let key = DiaryField.sharedBaseMedication.rawValue
                 updated.sharedSettings[key] = revisedValue(try DiaryCodec.encode(base),
                     previous: updated.sharedSettings[key])
             }
-            if rescue != defaultRescue {
+            if rescue != defaultRescue ||
+                updated.sharedSettings[DiaryField.sharedRescueMedication.rawValue] == nil {
                 let key = DiaryField.sharedRescueMedication.rawValue
                 updated.sharedSettings[key] = revisedValue(try DiaryCodec.encode(rescue),
                     previous: updated.sharedSettings[key])
@@ -294,7 +302,8 @@ final class AppModel: ObservableObject {
                     throw AppError.network("Unter diesem Pfad existiert bereits eine Datenbank. Bitte 'Bestehende öffnen' wählen, statt sie zu ersetzen.")
                 }
                 guard let remoteDatabase else { continue }
-                let plan = MergeEngine.plan(local: snapshot, remote: remoteDatabase)
+                let plan = MergeEngine.plan(local: snapshot, remote: remoteDatabase,
+                                            lastSyncedShared: lastSyncedSharedRevisions)
                 if capturedGeneration != generation { continue }
                 if !plan.conflicts.isEmpty {
                     pendingPlan = plan
@@ -357,6 +366,8 @@ final class AppModel: ObservableObject {
         try localStore.write(content, password: password)
         database = content
         refreshSharedDefaults(from: content)
+        lastSyncedSharedRevisions = content.sharedSettings.mapValues { $0.changeID }
+        defaults.set(lastSyncedSharedRevisions, forKey: sharedRevisionKey)
         generation += 1
         lastSync = .now
         defaults.set(lastSync, forKey: "lastSync")
@@ -370,6 +381,8 @@ final class AppModel: ObservableObject {
             for name in ["encryption-password", "dropbox-refresh", "oauth-verifier", "default-base", "default-rescue"] {
                 KeychainStore.delete(name)
             }
+            defaults.removeObject(forKey: sharedRevisionKey)
+            lastSyncedSharedRevisions = [:]
             defaults.removeObject(forKey: "cloudPath")
             defaults.removeObject(forKey: "cloudMode")
             defaults.removeObject(forKey: "lastSync")
