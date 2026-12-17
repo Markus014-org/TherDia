@@ -110,7 +110,7 @@ struct ReportsView: View {
     @State private var showPatternAnalysis = false
     @State private var selectedOuting = "Alle"
     @State private var selectedMedication = "Alle"
-    @State private var visibleFields = Set(DiaryField.allCases)
+    @State private var visibleFields = Set(DiaryField.diaryFields)
     @State private var showStats = true
 
     private var allDays: [ReportDay] {
@@ -339,7 +339,7 @@ struct ReportsView: View {
                     if showStats { statistics }
                     else {
                         SectionCard("Angezeigte Kategorien") {
-                            ForEach(DiaryField.allCases.filter { $0 != .wellbeing }) { field in
+                            ForEach(DiaryField.diaryFields.filter { $0 != .wellbeing }) { field in
                                 Toggle(field.title, isOn: Binding(
                                     get: { visibleFields.contains(field) },
                                     set: { show in
@@ -410,7 +410,7 @@ struct ReportsView: View {
                             .accessibilityElement(children: .contain)
                         }
                     }
-                    ForEach(DiaryField.allCases.filter { visibleFields.contains($0) && $0 != .wellbeing }) { field in
+                    ForEach(DiaryField.diaryFields.filter { visibleFields.contains($0) && $0 != .wellbeing }) { field in
                         if let value = model.database.days[day.key]?.field(field)?.value {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(field.title).font(.caption).foregroundStyle(.secondary)
