@@ -78,7 +78,12 @@ struct SetupView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
 
-                    SectionCard("4 · Medikamenten-Voreinstellungen", subtitle: "Pro Gerät hinterlegen; jeder Tag kann davon abweichen") {
+                    SectionCard("4 · Medikamenten-Voreinstellungen", subtitle: "Gemeinsam verschlüsselt in der Tagebuchdatei, nicht pro Gerät") {
+                        if !createNew {
+                            Text("Beim Öffnen einer bestehenden Datenbank werden die gemeinsamen Basis- und Notmedikations-Voreinstellungen automatisch aus Dropbox übernommen. Lokale Angaben auf diesem Gerät überschreiben sie nicht.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else {
                         Text("Basis-Medikation").font(.subheadline.bold())
                         ForEach(baseDefault.items.indices, id: \.self) { index in
                             HStack(spacing: 7) {
@@ -105,6 +110,7 @@ struct SetupView: View {
                             TextField("Menge", text: $rescueDefault.quantity)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 110)
+                        }
                         }
                     }
 
@@ -137,11 +143,11 @@ struct SetupView: View {
                                 model.errorMessage = "Bitte eine gemeinsame Passphrase mit mindestens 12 Zeichen eingeben."
                                 return
                             }
-                            guard !baseDefault.items.isEmpty,
+                            guard !createNew || (!baseDefault.items.isEmpty &&
                                   baseDefault.items.allSatisfy({
                                       !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                                       !$0.quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                  }) else {
+                                  })) else {
                                 model.errorMessage = "Bitte die Basis-Medikation mit Bezeichnung und Menge ausfüllen."
                                 return
                             }
@@ -149,8 +155,15 @@ struct SetupView: View {
                             Task {
                                 defer { isSubmitting = false }
                                 await model.configure(path: path, password: passphrase, createNew: createNew)
-                                if model.isReady {
-                                    model.updateDefaults(base: baseDefault, rescue: rescueDefault)
+                                // A joining device must never overwrite
+                                // existing shared medication presets with its
+                                // own (possibly outdated) local defaults.
+                                if createNew && model.isReady &&
+                                    model.syncStatus == "Synchronisiert" {
+                                    _ = model.updateDefaults(
+                                        base: baseDefault, rescue: rescueDefault,
+                                        expectedBase: model.defaultBase,
+                                        expectedRescue: model.defaultRescue)
                                 }
                             }
                         } label: {
