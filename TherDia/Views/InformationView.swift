@@ -183,6 +183,10 @@ struct InformationView: View {
                      "Basis-Medikation mit ihren Einnahmezeiten sowie die Standard-Notmedikation werden im selben AES-256-GCM-verschlüsselten Datenbestand wie das Tagebuch gespeichert und bei jedem Dropbox-Abgleich übertragen, auch wenn ein anderes Gerät nur einen Tagebucheintrag speichert. Auf allen verbundenen Geräten mit dem gleichen Dateipfad und der gleichen Passphrase gelten nach dem Abgleich dieselben Voreinstellungen. Bei widersprüchlichen parallelen Änderungen musst du wie beim Tagebuch eine Auswahl ausdrücklich bestätigen. Ältere lokale Voreinstellungen werden nur übernommen, wenn noch keine gemeinsamen Werte existieren. Gerätebezogene Erinnerungen bleiben lokal.",
                      icon: "lock.shield")
             Divider()
+            HelpLine("Tastatur und Einstellungen schließen",
+                     "In den Einstellungen kannst du die Tastatur mit der Schaltfläche „Fertig“ über der Tastatur, der Fertig-Taste der Tastatur oder durch Wischen in der Liste schließen. Oben links bringt dich „Tagebuch“ jederzeit aus den Einstellungen zurück. Gibt es nicht gespeicherte Änderungen an Medikamenten-Voreinstellungen, fragt TherDia vor dem Verlassen, ob du sie verwerfen oder weiter bearbeiten möchtest.",
+                     icon: "keyboard")
+            Divider()
             HelpLine("Ohne Internet",
                      "Nach der Ersteinrichtung kannst du die bereits lokal geladenen Einträge ansehen und neue Tage bearbeiten. Änderungen werden zunächst verschlüsselt auf dem iPhone gespeichert.",
                      icon: "wifi.slash")
