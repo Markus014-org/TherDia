@@ -76,6 +76,43 @@ final class TherDiaTests: XCTestCase {
         XCTAssertNotNil(restored.days["2026-12-16"])
     }
 
+    func testSharedPresetsSurviveLegacyDiaryDayRoundTrip() throws {
+        // Simulates the older app's database shape: it only knows the
+        // schemaVersion/days properties, and keeps unknown day keys.
+        struct LegacyDiary: Codable {
+            var schemaVersion: Int
+            var days: [String: DayRecord]
+        }
+        let base = MedicationList(items: [Medication(
+            name: "Basis", quantity: "5 mg", times: ["08:00", "18:00"])])
+        var current = DiaryDatabase()
+        current.sharedSettings[DiaryField.sharedBaseMedication.rawValue] =
+            revision(try DiaryCodec.encode(base), at: 20)
+        let json = try DiaryCodec.encode(current)
+        let oldReader = try XCTUnwrap(DiaryCodec.decode(LegacyDiary.self, json))
+        XCTAssertNotNil(oldReader.days[DiaryDatabase.sharedSettingsDayKey])
+        let oldWriter = try DiaryCodec.encode(oldReader)
+        let recovered = try XCTUnwrap(DiaryCodec.decode(DiaryDatabase.self, oldWriter))
+        XCTAssertEqual(recovered.sharedSettings, current.sharedSettings)
+        XCTAssertEqual(recovered.days.count, 1)
+        XCTAssertTrue(PDFReportData.selectedDays(in: recovered,
+            from: Date(timeIntervalSince1970: 0), through: .now).isEmpty)
+    }
+
+    func testOneSidedLocalSharedChangesUploadWithoutConflict() throws {
+        let baseline = revision(try DiaryCodec.encode(
+            Medication(name: "Notfall", quantity: "1 mg")), at: 10)
+        let localNew = revision(try DiaryCodec.encode(
+            Medication(name: "Notfall", quantity: "2 mg")), at: 20)
+        let key = DiaryField.sharedRescueMedication.rawValue
+        let plan = MergeEngine.plan(
+            local: DiaryDatabase(sharedSettings: [key: localNew]),
+            remote: DiaryDatabase(sharedSettings: [key: baseline]),
+            lastSyncedShared: [key: baseline.changeID])
+        XCTAssertTrue(plan.conflicts.isEmpty)
+        XCTAssertEqual(plan.merged.sharedSettings[key], localNew)
+    }
+
     func testSharedMedicationUpdatesFollowSameDiaryMergeWithoutOverwritingOtherDays() throws {
         let baseline = revision(try DiaryCodec.encode(
             MedicationList(items: [Medication(name: "Basis A", quantity: "5 mg")])), at: 10)
