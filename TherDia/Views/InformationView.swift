@@ -93,7 +93,7 @@ struct InformationView: View {
                      icon: "key.fill")
             Divider()
             HelpLine("Medikamente voreinstellen",
-                     "Trage deine regelmäßig verwendeten Basis-Medikamente mit Name und Menge ein; du kannst beliebig viele hinzufügen. Notmedikation kann ebenfalls voreingestellt werden.",
+                     "Für eine neue Datenbank kannst du Basis- und Notmedikation voreinstellen. Die Angaben werden zusammen mit dem Tagebuch verschlüsselt in Dropbox gespeichert. Weitere Geräte übernehmen sie beim Öffnen der bestehenden Datenbank; bereits gespeicherte gemeinsame Werte werden dabei nicht überschrieben.",
                      icon: "pills.fill")
         }
     }
@@ -105,7 +105,7 @@ struct InformationView: View {
                      icon: "calendar")
             Divider()
             HelpLine("Tagesbefinden",
-                     "Bewege den farbigen Schieberegler zwischen Gut (grün), Mittelgut (gelb), Mittelschlecht (orange), Schlecht (rot) und Extrem schlecht (dunkelrot). In den Berichten kennzeichnet ein farbiger Punkt den Tag.",
+                     "Wähle die Tagesbewertung über den farbigen Regler und ergänze optional „Mögliche Ursache/Beschreibung“. Mit „Weiteres Tagesbefinden hinzufügen“ können mehrere Bewertungen mit je eigenem optionalem Text gespeichert werden. Bei zwei oder mehr Bewertungen benötigt jede eine Uhrzeit (Wheel-Picker), auch der erste Eintrag. Bestehende Einzelbewertungen ohne Uhrzeit bleiben erhalten. Die Auswertung nutzt die zeitbezogenen Werte.",
                      icon: "slider.horizontal.3")
             Divider()
             HelpLine("Änderungen an älteren Tagen",
@@ -140,7 +140,7 @@ struct InformationView: View {
     private var dailyCategories: some View {
         SectionCard("3 · Alle Tagebuch-Kategorien") {
             HelpLine("Basis-Medikation",
-                     "Art und Menge stehen jeweils in einer Zeile. Über „Medikament hinzufügen“ lassen sich weitere Präparate erfassen. Du kannst alle Präparate entfernen, um für diesen Tag ausdrücklich keine Basismedikation zu dokumentieren; die Auswertung berücksichtigt dann den verzögerten Abfall der Referenzkurve.",
+                     "In „Einstellungen“ können zu jedem Basis-Medikament neben Art und Menge auch beliebig viele Einnahmezeiten (z. B. 08:00, 12:00, 18:00 Uhr) hinterlegt werden. Die voreingestellten Zeiten erscheinen im Tagebuch unter der jeweiligen Medikation. Weitere Medikamente kannst du hinzufügen oder alle entfernen, um einen Tag ohne Basismedikation zu dokumentieren.",
                      icon: "pills")
             Divider()
             HelpLine("Notmedikation",
@@ -160,7 +160,7 @@ struct InformationView: View {
                      icon: "person.crop.rectangle")
             Divider()
             HelpLine("Unternehmungen",
-                     "Notiere eine Aktivität und wähle optional eine Uhrzeit über den iOS-Wheel-Picker. Erst bei Auswahl oder Übernahme wird die Uhrzeit gespeichert; sie kann auch wieder gelöscht werden. Falls die Unternehmung das Wohlbefinden beeinflusst hat, wähle die Bewertung über den farbigen Schieberegler und ergänze bei Bedarf einen Text.",
+                     "Notiere optional, was du unternommen hast, und wähle bei Bedarf die Uhrzeit über den iOS-Wheel-Picker. Die Beschreibung der Aktivität ist nicht verpflichtend und blockiert die Speicherung nicht mehr. Die Uhrzeit kann auch wieder gelöscht werden. Falls sich das Befinden verändert hat, kannst du eine Bewertung und zusätzliche Anmerkung erfassen.",
                      icon: "figure.walk")
             Divider()
             HelpLine("Begegnungen",
@@ -178,6 +178,10 @@ struct InformationView: View {
             HelpLine("Tag speichern",
                      "Tippe unten auf „Tag speichern“. Nach erfolgreichem lokalen Speichern zeigt TherDia eine Bestätigung. Der zusätzliche Synchronisationsstatus verrät dir, ob Dropbox schon abgeglichen wurde.",
                      icon: "checkmark.circle.fill")
+            Divider()
+            HelpLine("Gemeinsame Medikamenten-Voreinstellungen",
+                     "Basis-Medikation mit ihren Einnahmezeiten sowie die Standard-Notmedikation werden im selben AES-256-GCM-verschlüsselten Datenbestand wie das Tagebuch gespeichert und bei jedem Dropbox-Abgleich übertragen, auch wenn ein anderes Gerät nur einen Tagebucheintrag speichert. Auf allen verbundenen Geräten mit dem gleichen Dateipfad und der gleichen Passphrase gelten nach dem Abgleich dieselben Voreinstellungen. Bei widersprüchlichen parallelen Änderungen musst du wie beim Tagebuch eine Auswahl ausdrücklich bestätigen. Ältere lokale Voreinstellungen werden nur übernommen, wenn noch keine gemeinsamen Werte existieren. Gerätebezogene Erinnerungen bleiben lokal.",
+                     icon: "lock.shield")
             Divider()
             HelpLine("Ohne Internet",
                      "Nach der Ersteinrichtung kannst du die bereits lokal geladenen Einträge ansehen und neue Tage bearbeiten. Änderungen werden zunächst verschlüsselt auf dem iPhone gespeichert.",
@@ -252,7 +256,7 @@ struct InformationView: View {
                      icon: "chart.xyaxis.line")
             Divider()
             HelpLine("Farbiger Befindensverlauf",
-                     "Die Befindenskurve verläuft sinusähnlich und hat an den erfassten Befindenswerten kurze waagerechte Abschnitte mit weichen Übergängen. Ohne Befindensänderung liegt der Tages-Scheitelpunkt um 12 Uhr; bei Änderungen liegt er zwischen 08 Uhr und der ersten Änderung. Eine Bewertung nach Notmedikation wird zwei Stunden nach der Einnahme berücksichtigt. Bei Unternehmungen zählt die erfasste Uhrzeit, ohne Zeitangabe wird 14 Uhr verwendet. Die dickere Linie behält die bekannten Qualitätsfarben mit weichen Farbverläufen.",
+                     "Die Befindenskurve verläuft sinusähnlich mit kurzen waagerechten Abschnitten und weichen Übergängen. Weitere Befindensbewertungen werden zu ihren ausdrücklich eingetragenen Uhrzeiten berücksichtigt. Ohne neue Uhrzeit bleibt die bisherige Tageswert-Logik erhalten (Tages-Scheitelpunkt 12 Uhr beziehungsweise vor der ersten Änderung). Bewertungen nach Notmedikation folgen zwei Stunden nach der Einnahme; Unternehmungen ohne Uhrzeit liegen um 14 Uhr. Die Kurve bleibt mehrfarbig.",
                      icon: "heart.fill")
             Divider()
             HelpLine("Schematischer Verlauf der Basismedikation",

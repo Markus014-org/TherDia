@@ -10,10 +10,58 @@ struct SettingsView: View {
     @State private var tonePreview: AVAudioPlayer?
     @State private var base = MedicationList()
     @State private var rescue = Medication()
+    @State private var loadedBase = MedicationList()
+    @State private var loadedRescue = Medication()
+    @State private var savedDefaults = false
     @State private var showReset = false
     @State private var authCode = ""
     @State private var showReconnect = false
     @Environment(\.openURL) private var openURL
+
+    @ViewBuilder private func baseIntakeTimeEditor(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(base.items[index].times.indices, id: \.self) { timeIndex in
+                HStack {
+                    DatePicker("Einnahme \(timeIndex + 1)", selection: Binding(
+                        get: { medicationTimeDate(base.items[index].times[timeIndex]) },
+                        set: { base.items[index].times[timeIndex] = medicationTimeString($0) }
+                    ), displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.compact)
+                    Button(role: .destructive) {
+                        base.items[index].times.remove(at: timeIndex)
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                    }
+                    .accessibilityLabel("Einnahmezeit entfernen")
+                }
+            }
+            Button {
+                base.items[index].times.append(medicationTimeString(Date()))
+            } label: {
+                Label("Einnahmezeit hinzufügen", systemImage: "plus.circle")
+            }
+            .font(.subheadline)
+            if base.items[index].times.isEmpty {
+                Text("Keine Einnahmezeit festgelegt")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.leading, 5)
+    }
+
+    private func medicationTimeDate(_ text: String) -> Date {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "de_DE")
+        fmt.dateFormat = "HH:mm"
+        return fmt.date(from: text) ?? Date()
+    }
+
+    private func medicationTimeString(_ date: Date) -> String {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "de_DE")
+        fmt.dateFormat = "HH:mm"
+        return fmt.string(from: date)
+    }
 
     private func previewReminderTone() {
         let selected = reminderSettings.tone
@@ -63,7 +111,7 @@ struct SettingsView: View {
                             }.disabled(authCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }
-                    SectionCard("Voreinstellung Basis-Medikation", subtitle: "Auf diesem Gerät verschlüsselt im Schlüsselbund gespeichert") {
+                    SectionCard("Voreinstellung Basis-Medikation", subtitle: "Gemeinsam mit dem Tagebuch verschlüsselt in Dropbox synchronisiert") {
                         ForEach(base.items.indices, id: \.self) { index in
                             HStack(spacing: 7) {
                                 TextField("Medikament", text: $base.items[index].name)
@@ -76,6 +124,7 @@ struct SettingsView: View {
                                 } label: { Image(systemName: "minus.circle.fill") }
                                 .accessibilityLabel("Medikament entfernen")
                             }
+                            baseIntakeTimeEditor(index: index)
                         }
                         Button { base.items.append(Medication()) } label: {
                             Label("Weiteres Medikament", systemImage: "plus.circle.fill")
@@ -98,9 +147,28 @@ struct SettingsView: View {
                             model.errorMessage = "Bitte bei jedem Basis-Medikament eine Bezeichnung und Menge angeben."
                             return
                         }
-                        model.updateDefaults(base: base, rescue: rescue)
-                        model.errorMessage = "Medikamenten-Voreinstellungen gespeichert."
+                        guard base.items.allSatisfy({ item in
+                            item.times.allSatisfy { DayDraft.validTime($0) }
+                        }) else {
+                            model.errorMessage = "Bitte gültige Uhrzeiten der Basismedikation eingeben."
+                            return
+                        }
+                        guard model.updateDefaults(base: base, rescue: rescue,
+                                                   expectedBase: loadedBase,
+                                                   expectedRescue: loadedRescue) else { return }
+                        loadedBase = model.defaultBase
+                        loadedRescue = model.defaultRescue
+                        savedDefaults = true
                     }
+                    if savedDefaults {
+                        Label("Voreinstellungen lokal verschlüsselt gespeichert. Synchronisation mit Dropbox: " + model.syncStatus,
+                              systemImage: "checkmark.circle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(TherDiaTheme.ink)
+                    }
+                    Text("Basis- und Notmedikations-Voreinstellungen gehören zur gemeinsam verschlüsselten Tagebuchdatei. Andere Geräte übernehmen sie beim nächsten Dropbox-Abgleich. Gerätebezogene Erinnerungen bleiben davon unabhängig.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     SectionCard("Tägliche Tagebuch-Erinnerung", subtitle: "Nur für heute, falls noch kein Eintrag gespeichert wurde") {
                         Toggle("Einmal täglich erinnern", isOn: $reminderSettings.enabled)
                         if reminderSettings.enabled {
@@ -180,9 +248,27 @@ struct SettingsView: View {
             .onAppear {
                 base = model.defaultBase
                 rescue = model.defaultRescue
+                loadedBase = base
+                loadedRescue = rescue
+                savedDefaults = false
                 reminderSettings = reminderManager.settings
                 reminderWheel = reminderManager.settings.wheelValue
                 Task { await reminderManager.refresh() }
+            }
+            .onChange(of: model.defaultBase) { _, latest in
+                // Do not discard an edit in progress when another device syncs.
+                if base == loadedBase {
+                    base = latest
+                    loadedBase = latest
+                    savedDefaults = false
+                }
+            }
+            .onChange(of: model.defaultRescue) { _, latest in
+                if rescue == loadedRescue {
+                    rescue = latest
+                    loadedRescue = latest
+                    savedDefaults = false
+                }
             }
             .confirmationDialog("Gerät zurücksetzen?", isPresented: $showReset, titleVisibility: .visible) {
                 Button("Lokale Daten und Zugang löschen", role: .destructive) { model.resetThisDevice() }

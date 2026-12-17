@@ -3,13 +3,20 @@ import Foundation
 // Per-field revisions make it possible to merge changes on different days (or
 // different questions on one day) without discarding either user's work.
 enum DiaryField: String, CaseIterable, Codable, Identifiable {
-    case wellbeing, baseMedication, rescueMedication, injuries, school, therapy, outing, people, peopleImpact, aggression, screenTime
+    case wellbeing, wellbeingDetails, baseMedication, rescueMedication, injuries, school, therapy, outing, people, peopleImpact, aggression, screenTime
+    case sharedBaseMedication, sharedRescueMedication
+    static var diaryFields: [DiaryField] {
+        allCases.filter { $0 != .sharedBaseMedication && $0 != .sharedRescueMedication }
+    }
     var id: String { rawValue }
     var title: String {
         switch self {
         case .wellbeing: return "Tagesbefinden"
+        case .wellbeingDetails: return "Befindens-Einträge mit Uhrzeiten und Beschreibungen"
         case .baseMedication: return "Basis-Medikation"
         case .rescueMedication: return "Notmedikation"
+        case .sharedBaseMedication: return "Gemeinsame Voreinstellung Basis-Medikation"
+        case .sharedRescueMedication: return "Gemeinsame Voreinstellung Notmedikation"
         case .injuries: return "Verletzungen (ältere Einträge)"
         case .school: return "Schule"
         case .therapy: return "Therapie"
@@ -37,14 +44,44 @@ enum Wellbeing: Int, Codable, CaseIterable, Identifiable {
     var score: Int { 5 - rawValue }
 }
 
+/// Older encoded medications (including rescue drugs) have no `times` key.
 struct Medication: Codable, Equatable {
     var name: String = ""
     var quantity: String = ""
+    var times: [String] = []
+
+    init(name: String = "", quantity: String = "", times: [String] = []) {
+        self.name = name
+        self.quantity = quantity
+        self.times = times
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, quantity, times }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        quantity = try c.decodeIfPresent(String.self, forKey: .quantity) ?? ""
+        times = try c.decodeIfPresent([String].self, forKey: .times) ?? []
+    }
+
     var summary: String {
-        [name, quantity].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .joined(separator: " · ")
+        let fields = [name, quantity].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let base = fields.joined(separator: " · ")
+        return times.isEmpty ? base : base + " · " + times.joined(separator: ", ") + " Uhr"
     }
 }
+
+/// Additional per-day wellbeing observations. The original `wellbeing`
+/// field remains an independently encoded integer for existing reports.
+struct WellbeingEntry: Codable, Equatable {
+    var value: Wellbeing = .fairlyGood
+    var time: String? = nil
+    var notes: String = ""
+}
+
+/// Older days have no `wellbeingDetails` field. Their one wellbeing
+/// value is preserved as the first entry when loaded for editing.
+
 
 // Reads both older single-medication entries and the new multi-medication format.
 struct MedicationList: Codable, Equatable {
@@ -244,7 +281,14 @@ struct Outing: Codable, Equatable {
 }
 
 struct DayDraft: Equatable {
-    var wellbeing: Wellbeing = .fairlyGood
+    var wellbeingEntries: [WellbeingEntry] = [WellbeingEntry()]
+    var wellbeing: Wellbeing {
+        get { wellbeingEntries.first?.value ?? .fairlyGood }
+        set {
+            if wellbeingEntries.isEmpty { wellbeingEntries = [WellbeingEntry(value: newValue)] }
+            else { wellbeingEntries[0].value = newValue }
+        }
+    }
     var baseMedication = MedicationList()
     var rescueMedication = RescueMedicationList()
     var injuries = Injuries()
@@ -259,8 +303,18 @@ struct DayDraft: Equatable {
     mutating func normalize() {
         baseMedication.items = baseMedication.items.map {
             Medication(name: $0.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                       quantity: $0.quantity.trimmingCharacters(in: .whitespacesAndNewlines))
+                       quantity: $0.quantity.trimmingCharacters(in: .whitespacesAndNewlines),
+                       times: $0.times.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                           .filter { !$0.isEmpty })
         }.filter { !$0.name.isEmpty || !$0.quantity.isEmpty }
+        if wellbeingEntries.isEmpty { wellbeingEntries = [WellbeingEntry()] }
+        wellbeingEntries = wellbeingEntries.map { entry in
+            var clean = entry
+            clean.notes = entry.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            clean.time = entry.time?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if clean.time?.isEmpty == true { clean.time = nil }
+            return clean
+        }
         rescueMedication.items = rescueMedication.items.map { item in
             var entry = item
             entry.used = true
@@ -307,7 +361,30 @@ struct DayDraft: Equatable {
         else if !peopleImpact.affectedWellbeing { peopleImpact.notes = "" }
     }
 
+    static func validTime(_ time: String) -> Bool {
+        let parts = time.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[0].count == 2, parts[1].count == 2,
+              parts[0].allSatisfy({ $0.isASCII && $0.isNumber }),
+              parts[1].allSatisfy({ $0.isASCII && $0.isNumber }),
+              let hour = Int(parts[0]), let minute = Int(parts[1]) else { return false }
+        return (0...23).contains(hour) && (0...59).contains(minute)
+    }
+
     var validationError: String? {
+        if wellbeingEntries.count > 1 {
+            for (index, entry) in wellbeingEntries.enumerated() {
+                guard let time = entry.time, Self.validTime(time) else {
+                    return "Bitte für jeden Befindenseintrag eine Uhrzeit auswählen (Eintrag \(index + 1))."
+                }
+            }
+        } else if let time = wellbeingEntries.first?.time, !Self.validTime(time) {
+            return "Bitte beim Tagesbefinden eine gültige Uhrzeit wählen."
+        }
+        for item in baseMedication.items {
+            if item.times.contains(where: { !Self.validTime($0) }) {
+                return "Bitte bei der Basis-Medikation eine gültige Einnahmeuhrzeit wählen."
+            }
+        }
         // An explicitly empty list records no base medication for this day.
         // Partial items still require a complete name and quantity.
         if baseMedication.items.contains(where: { $0.name.isEmpty || $0.quantity.isEmpty }) {
@@ -334,9 +411,6 @@ struct DayDraft: Equatable {
         }
         if aggression.happened && !aggression.selfInjurious && !aggression.otherAggressive {
             return "Bitte bei aggressivem Verhalten Selbstverletzend und/oder Fremdaggressiv auswählen."
-        }
-        if outing.happened && outing.activity.isEmpty {
-            return "Bitte die Unternehmung beschreiben."
         }
         if outing.happened, let entered = outing.time {
             let parts = entered.split(separator: ":", omittingEmptySubsequences: false)
@@ -377,8 +451,50 @@ struct DayRecord: Codable, Equatable {
 }
 
 struct DiaryDatabase: Codable, Equatable {
+    // A non-calendar key preserves medication settings in older TherDia builds:
+    // older diary decoders already round-trip unknown day keys and field names.
+    // PDF reports ignore it because it is not an ISO calendar date.
+    static let sharedSettingsDayKey = "@shared-medication-settings"
     var schemaVersion = 1
     var days: [String: DayRecord] = [:]
+
+    var sharedSettings: [String: FieldRevision] {
+        get { days[Self.sharedSettingsDayKey]?.fields ?? [:] }
+        set {
+            if newValue.isEmpty {
+                days.removeValue(forKey: Self.sharedSettingsDayKey)
+            } else {
+                days[Self.sharedSettingsDayKey] = DayRecord(fields: newValue)
+            }
+        }
+    }
+
+    init(schemaVersion: Int = 1, days: [String: DayRecord] = [:],
+         sharedSettings: [String: FieldRevision] = [:]) {
+        self.schemaVersion = schemaVersion
+        self.days = days
+        if !sharedSettings.isEmpty { self.sharedSettings = sharedSettings }
+    }
+
+    private enum CodingKeys: String, CodingKey { case schemaVersion, days, sharedSettings }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        days = try c.decodeIfPresent([String: DayRecord].self, forKey: .days) ?? [:]
+        // Also recognize transitional files from builds that used a separate
+        // top-level settings object; do not overwrite the canonical day key.
+        if days[Self.sharedSettingsDayKey] == nil,
+           let legacy = try c.decodeIfPresent([String: FieldRevision].self, forKey: .sharedSettings) {
+            sharedSettings = legacy
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(schemaVersion, forKey: .schemaVersion)
+        try c.encode(days, forKey: .days)
+    }
+
     var isEmpty: Bool { days.values.allSatisfy { $0.fields.isEmpty } }
 }
 
@@ -424,7 +540,16 @@ enum DiaryCodec {
 extension DayRecord {
     func draft(fallbackBase: MedicationList = MedicationList(), fallbackRescue: Medication = Medication()) -> DayDraft {
         var draft = DayDraft()
-        draft.wellbeing = DiaryCodec.decode(Wellbeing.self, field(.wellbeing)?.value) ?? .fairlyGood
+        let originalWellbeing = DiaryCodec.decode(Wellbeing.self, field(.wellbeing)?.value) ?? .fairlyGood
+        if let stored = DiaryCodec.decode([WellbeingEntry].self, field(.wellbeingDetails)?.value),
+           !stored.isEmpty {
+            draft.wellbeingEntries = stored
+            // A legacy edit can change the original scalar separately; keep
+            // the first assessment consistent with that source of truth.
+            draft.wellbeing = originalWellbeing
+        } else {
+            draft.wellbeingEntries = [WellbeingEntry(value: originalWellbeing)]
+        }
         draft.baseMedication = DiaryCodec.decode(MedicationList.self, field(.baseMedication)?.value) ?? fallbackBase
         draft.rescueMedication = DiaryCodec.decode(RescueMedicationList.self, field(.rescueMedication)?.value) ?? RescueMedicationList()
         draft.injuries = DiaryCodec.decode(Injuries.self, field(.injuries)?.value) ?? Injuries()
@@ -443,6 +568,7 @@ extension DayDraft {
     func serializedFields() throws -> [DiaryField: String] {
         [
             .wellbeing: try DiaryCodec.encode(wellbeing),
+            .wellbeingDetails: try DiaryCodec.encode(wellbeingEntries),
             .baseMedication: try DiaryCodec.encode(baseMedication),
             .rescueMedication: try DiaryCodec.encode(rescueMedication),
             // Legacy .injuries is read-only: do not create or rewrite old notes as aggression.
@@ -462,8 +588,17 @@ enum FieldDescription {
         switch field {
         case .wellbeing:
             return DiaryCodec.decode(Wellbeing.self, json)?.title ?? "Unbekannt"
-        case .baseMedication:
+        case .wellbeingDetails:
+            guard let entries = DiaryCodec.decode([WellbeingEntry].self, json) else { return "Unbekannt" }
+            return entries.enumerated().map { index, item in
+                "\(index + 1). " + item.value.title +
+                (item.time.map { " · " + $0 + " Uhr" } ?? "") +
+                (item.notes.isEmpty ? "" : " · " + item.notes)
+            }.joined(separator: "; ")
+        case .baseMedication, .sharedBaseMedication:
             return DiaryCodec.decode(MedicationList.self, json)?.summary.nilIfEmpty ?? "Keine Angabe"
+        case .sharedRescueMedication:
+            return DiaryCodec.decode(Medication.self, json)?.summary.nilIfEmpty ?? "Keine Angabe"
         case .rescueMedication:
             guard let value = DiaryCodec.decode(RescueMedicationList.self, json) else { return "Unbekannt" }
             return value.used ? "Ja · \(value.summary)" : "Nein"
